@@ -1,6 +1,6 @@
 # Spec 024 · Carrusel de albumes tactil (Albumes A, tira vertical)
 
-- **Estado:** Borrador
+- **Estado:** Aprobada (Javi, 2026-11-28: «aprove, ok albums carousel»)
 - **Fecha:** 2026-11-28
 - **Requiere decision de Javi:** Si (motivo: el carrusel esta dado por cerrado, y en movil deja de ser circular o pasa a hacer scroll nativo; ver "Choca con el spec").
   - **Tocar `src/motion/AlbumsCarousel.tsx`:** pedido el 2026-11-01 (`docs/ESTADO.md`, "Esperando a"). Javi eligio esta spec el 2026-11-28 («carrusel-tactil») despues de que se le dijera que la necesitaba; se toma como el permiso. Que lo confirme al aprobar.
@@ -110,7 +110,7 @@ Choca con descripciones de `docs/design-spec-v2.md` §2, que en movil dejan de s
 | CA2 | `node scripts/medir-carrusel.mjs --geometria <salida> --comparar evidencia/2026-10-26_012-geometria-ref.json`, y `node scripts/diagnostico.mjs --capturas-comparar <linea base de T0>` con una captura de `/albums` añadida | Geometria en reposo a 0 px de la referencia. Capturas de `/albums`, `/`, `/album/america` y `/atlas` a 0 px |
 | CA3 | Seccion `transicion` del diagnostico (escritorio) | Las mismas comprobaciones de geometria que en T0, sin fallos nuevos. Las duraciones solo se juzgan en produccion (paso 8 de "Proximos pasos") |
 | CA4 | Medicion carrusel-movil, `ipad --horizontal` | Sigue el carrusel de escritorio: laminas de 500 px de alto y arrastre horizontal, como hoy |
-| CA5 | Medicion carrusel-movil, perfiles en vertical, en reposo | Lamina abierta de 268u de alto, centrada en la zona de la tira (± 1 px): 358u de ancho con portada apaisada (America, NY) y 201u, centrada a lo ancho, con portada vertical (Norte, Sol). Bandas de 358u × 56u, con 6u entre caja y caja. Margenes de 16u. Bandas con velo `rgb(17, 17, 17)` al 90 % y grano. Ninguna `<img>` de lamina abierta recortada (proporcion natural, desviacion < 1 %) |
+| CA5 | Medicion carrusel-movil, perfiles en vertical, en reposo | Lamina abierta de 268u de alto, centrada en la zona de la tira (± 1 px): 358u de ancho con portada apaisada (America, NY) y 201u, centrada a lo ancho, con portada vertical (Norte, Sol). Bandas de 56u de alto, con 6u entre caja y caja, y del mismo ancho que su lamina abierta: 358u las apaisadas y 201u, centradas, las verticales (respuesta 8). La `<img>` no cambia de tamaño entre banda y abierta (± 0,5 px). Margenes de 16u. Bandas con velo `rgb(17, 17, 17)` al 90 % y grano. Ninguna `<img>` de lamina abierta recortada (proporcion natural, desviacion < 1 %) |
 | CA6 | Medicion carrusel-movil, perfiles en vertical | Bloque de informacion fijo bajo la tira (respuesta 5): su caja no se mueve mientras se desliza (± 0 px) y, al cambiar de album, solo cambia su texto. Titulo a 30/34 px, peso 500. Lugar a 12 px, mayusculas, 0.18em, `rgb(136, 136, 136)`. Contador `NN / 04` en 14 px `rgb(102, 102, 102)`. Ninguna caja de titulo, lugar o contador se cruza con una lamina, ni con la barra inferior, ni con `← Suquia` |
 | CA7 | Medicion carrusel-movil, cinco perfiles | Toda la composicion (laminas visibles, bloque de informacion y barra) cabe en `visualViewport.height`, tambien con el alto recortado en 80 px para simular la barra de Safari (M10). `scrollHeight == clientHeight` y `scrollWidth == clientWidth`: sin scroll nativo en ningun eje |
 | CA8 | Medicion carrusel-movil, cinco perfiles, con toques reales de CDP (`scripts/lib/dispositivo.mjs`) | Deslizar hacia arriba cambia el contador al album siguiente; hacia abajo, al anterior. El cambio llega cuando la tira ha recorrido medio paso (banda + hueco), con la lamina nueva aun fuera del centro (respuesta 4). Al soltar, la tira se asienta con la abierta centrada (± 1 px) en 1000 ms como mucho. Un deslizamiento rapido encadena varios albumes y encaja en uno. Tambien en `ipad` (M8 en vertical) |
@@ -130,8 +130,9 @@ Choca con descripciones de `docs/design-spec-v2.md` §2, que en movil dejan de s
 5. **Bloque de informacion:** fijo bajo la tira, como en el frame (elegido entre tres bocetos).
 6. **Transicion:** las bandas salen todas hacia abajo, como en escritorio.
 7. **M8 en el iPad en horizontal:** va a la spec del harness.
+8. **Bandas de las portadas verticales** (preguntado al escribir el plan): «Narrower bands». Miden 201u de ancho, centradas, para que la foto no cambie de tamaño al desplegarse, igual que en escritorio. La tira tiene dos anchos de banda.
 
 ## Preguntas abiertas
 
-- **Permiso para tocar `src/motion/AlbumsCarousel.tsx`:** se toma de la eleccion de esta spec (2026-11-28). Falta que Javi lo confirme al aprobarla.
+- **Permiso para tocar `src/motion/AlbumsCarousel.tsx`:** confirmado al aprobar («ok albums carousel»).
 - **Medidas del telefono en horizontal:** pendientes de captura (respuesta 3).
