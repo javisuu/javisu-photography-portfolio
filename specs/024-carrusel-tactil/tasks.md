@@ -14,12 +14,19 @@ Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores, con su co
     - **Escritorio:** 551/553. Los 2 fallos son la duracion del fundido en `transicion reduced` (412 y 417 ms), los mismos que en T0 de la 023. Capturas en `024-capturas-base/`, `albums.png` incluida.
     - **La referencia de la 012 no existe:** `evidencia/2026-10-26_012-geometria-ref.json` nunca se copio a `evidencia/`. Se quedo en el scratchpad de aquella sesion, que ya no esta (buscado en todos los scratchpads). `CLAUDE.md` la cita sin que exista. `medir-carrusel` midio y guardo antes de fallar al comparar: llegada con 7 laminas en pantalla; `ArrowRight`/`ArrowLeft` x2 con 9, en reposo a 450–519 ms. **CA2 compara contra `2026-11-28_024-t0-geometria.json`**, medida antes de cualquier codigo de esta spec. Javi la copia a `evidencia/` como referencia nueva.
     - **Moviles:** `iphone` 184/184, `iphone-max` 184/184, `ipad-mini` 185/185, `iphone-h` 183/183. `ipad` 183/185: «deslizar cambia de album», con y sin reduced motion, como en la 023. `ipad-h` 83/93: los `goto` agotados en las 6 rutas, la landing-photo a opacity < 1, CA9 dpr y el carrusel, todos ya en el cierre de la 023. Ninguno nuevo.
-- [ ] **T1** · Fisica a `carouselPhysics.ts`, envoltorio y tira en reposo
+- [x] **T1** · Fisica a `carouselPhysics.ts`, envoltorio y tira en reposo
   - Fichero(s): `carouselPhysics.ts`, `AlbumsCarousel.tsx` (solo imports y `movil:invisible`), `CarruselAlbumes.tsx`, `TiraAlbumesMovil.tsx` (maqueta en reposo, sin gestos), `albums/page.tsx`, `globals.css`, `scripts/lib/carruselMovil.mjs` (CA5, CA6, CA7)
   - Comprobacion:
     - CA2 a 0 px en escritorio;
     - CA5, CA6 y CA7 en los perfiles en vertical;
     - capturas para Javi.
+  - **Medido el 2026-11-28**, con build y sin `npm run dev`. Salidas en el scratchpad: `2026-11-28_024-t1-<perfil>.txt` y `2026-11-28_024-t1-geometria.json`.
+    - `globals.css` no hizo falta: la tira se dimensiona en JS con `u`, y `main` lleva `movil:h-[100dvh]` en `albums/page.tsx`. `navegacion.mjs` lee el bloque de informacion de la tira en `/albums` cuando existe.
+    - **Escritorio:** 560/562, los mismos 2 fallos de `transicion reduced` (426 y 409 ms). Las 6 capturas, `albums` incluida, iguales a T0. CA2: llegada y `ArrowRight`/`ArrowLeft` x2 a 0 px contra la geometria de T0.
+    - **Moviles en vertical** (`iphone`, `iphone-max`, `ipad-mini`, `ipad`): CA5, CA6 y CA7 ok, tambien con 80 px menos de alto. Unico fallo: «deslizar cambia de album», con y sin reduced motion (el gesto llega en T2).
+    - **`iphone-h`:** CA7 ok; CA5 y CA6 esperan a T5. Mismo fallo de deslizar.
+    - **`ipad-h`:** CA4 ok (carrusel de escritorio). Sus 10 fallos, los mismos de T0.
+    - Capturas para Javi en `024-t1/` del scratchpad.
 - [ ] **T2** · Gestos y fisica vertical
   - Fichero(s): `TiraAlbumesMovil.tsx`, `carruselMovil.mjs` (CA8, CA9, CA10), `diagnostico.mjs` («deslizar cambia de album» en vertical)
   - Comprobacion:

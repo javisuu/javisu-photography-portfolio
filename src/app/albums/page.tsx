@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getOrderedAlbums, getPhotosByAlbum, photos } from "@/data/photos";
-import AlbumsCarousel from "@/motion/AlbumsCarousel";
+import CarruselAlbumes from "@/motion/CarruselAlbumes";
 
 // Carousel opened only via the "Albums" nav link — not reached by scrolling
 // the landing (see docs/design-spec-v2.md). The page must have zero native
@@ -24,7 +24,7 @@ export default function AlbumsPage() {
   });
 
   return (
-    <main className="relative h-screen w-full overflow-hidden movil:pb-[78px] movil-h:pb-[57px]">
+    <main className="relative h-screen w-full overflow-hidden movil:h-[100dvh] movil:pb-[78px] movil-h:pb-[57px]">
       <div className="pointer-events-none absolute inset-x-0 top-0 z-20 p-6 md:p-10">
         <Link
           href="/"
@@ -34,7 +34,7 @@ export default function AlbumsPage() {
         </Link>
       </div>
 
-      <AlbumsCarousel albums={albums} />
+      <CarruselAlbumes albums={albums} />
     </main>
   );
 }

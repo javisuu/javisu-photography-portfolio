@@ -1,0 +1,685 @@
+"use client";
+
+// Spec 024: /albums under `movil:`, Javi's «Albumes A» vertical strip. It is
+// the desktop carousel's model (src/motion/AlbumsCarousel.tsx) with the axes
+// swapped (Javi's answer 4, 2026-11-28: «the same mechanism but vertical»):
+// the same momentum, commit at half a step, springs, trail and grain panel,
+// laid out top to bottom. The physics loop below is a copy of the desktop
+// one (AlbumsCarousel.tsx, the rAF effect), rotated; the desktop one is not
+// generalised to two axes so that it stays byte-for-byte as it was (CA2).
+//
+// Geometry, in the unit u = innerWidth / 390 (Javi's 390 px frame):
+// - the open slide is H = 268u tall, a band S = 56u, the gap 6u, so one step
+//   is 62u;
+// - every slide is as wide as its cover at 268u tall, open or folded, and
+//   centred: 357u for a landscape cover, 201u for a portrait one. The photo
+//   never changes size; a band is a 56u window onto it (answer 8, «narrower
+//   bands»);
+// - the open slide rests centred in the strip zone, which runs from the
+//   bottom of `← Suquia` to the top of the info block, measured in the DOM.
+//
+// Only mounted on the mobile path (CarruselAlbumes.tsx), never on the server,
+// so it may read `window` from its first render.
+
+import Image from "next/image";
+import Link from "next/link";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { Album, Photo } from "@/data/photos";
+import { MOVIL_H_QUERY } from "@/lib/movil";
+import { GRAIN_TEXTURE, PANEL_OPACITY } from "./carouselGeometry";
+import {
+  clamp,
+  FAST_OPENNESS,
+  FAST_OPENNESS_SPEED,
+  FRICTION,
+  MAX_DT_MS,
+  mod,
+  OPEN_SPEED,
+  REFERENCE_FRAME_MS,
+  SLOW_SPEED,
+  SNAP_RELEASE_PX,
+  SNAP_RESUME_PX,
+  SNAP_SETTLE_PX,
+  springStep,
+  stepDistanceFactor,
+  TRAIL_DECAY,
+  TRAIL_FULL_SPEED,
+  TRAIL_MAX_PX,
+} from "./carouselPhysics";
+import type { FirstPhoto } from "./albumTransition/store";
+
+type AlbumWithCover = Omit<Album, "cover"> & { cover: Photo; firstPhoto: FirstPhoto };
+
+// In units of u.
+const OPEN_U = 268;
+const BAND_U = 56;
+const GAP_U = 6;
+const STEP_U = BAND_U + GAP_U;
+// Space between the clipping box of the strip and what's around it (the
+// zone's own edges): bands never touch `← Suquia` or the info block.
+const CLIP_INSET_U = 12;
+// The info block (Javi's frame: 16 px side margins); its distance to the
+// bottom bar.
+const SIDE_U = 16;
+const INFO_BOTTOM_U = 24;
+// The desktop step (S + GAP in carouselGeometry.ts): every desktop constant
+// in px per reference frame is scaled by STEP / DESKTOP_STEP, so the same
+// gesture in proportion gives the same physics (plan, section 3).
+const DESKTOP_STEP = 142;
+
+const DRIFT_TARGET_PX_AT_MAX_DISTANCE = 14; // desktop px, scaled like the rest
+const DRIFT_MAX_DISTANCE = 3;
+const OPEN_EPSILON_PX = 0.5;
+
+type Geo = {
+  // px per u
+  u: number;
+  vw: number;
+  // The strip zone: its top within the root, and its height.
+  zoneTop: number;
+  zoneH: number;
+};
+
+function unitFor(): number {
+  // Phone landscape: provisional until T5 (spec 024, answer 3), the same
+  // strip scaled to the height of Javi's frame.
+  if (window.matchMedia(MOVIL_H_QUERY).matches) return window.innerHeight / 844;
+  return window.innerWidth / 390;
+}
+
+function firstGeo(): Geo {
+  const u = unitFor();
+  // A guess for the first render, corrected before the first paint
+  // (useLayoutEffect below): 44 px of `← Suquia`, 78 px of bottom bar and
+  // about 58 px of info block.
+  const zoneTop = 44;
+  return { u, vw: window.innerWidth, zoneTop, zoneH: Math.max(0, window.innerHeight - 78 - 58 - INFO_BOTTOM_U * u - zoneTop) };
+}
+
+function naturalWidth(cover: Pick<Photo, "width" | "height">, u: number) {
+  return OPEN_U * u * (cover.width / cover.height);
+}
+
+function slotsPerSide(zoneH: number, u: number) {
+  return Math.ceil((zoneH + 2 * BAND_U * u) / (STEP_U * u)) + 2;
+}
+
+type SlideFrame = { height: number; y: number };
+
+// computeFrame of AlbumsCarousel.tsx, in y: every slide's centre is a
+// function of the strip position and of how open each slide is, so a
+// commit moves nothing. Every slide is OPEN_U tall when open, whatever its
+// cover, so the extra height of a slide is the same for all of them.
+function computeFrame(
+  activeIdx: number,
+  openness: Map<number, number>,
+  lo: number,
+  hi: number,
+  zoneH: number,
+  u: number
+): Map<number, SlideFrame> {
+  const band = BAND_U * u;
+  const step = STEP_U * u;
+  const extraOf = (absIndex: number) => (OPEN_U * u - band) * (openness.get(absIndex) ?? 0);
+  let extraAbove = 0;
+  let extraBelow = 0;
+  for (const [absIndex] of openness) {
+    if (absIndex < lo) extraAbove += extraOf(absIndex);
+    else if (absIndex > hi) extraBelow += extraOf(absIndex);
+  }
+  const extras = new Array<number>(hi - lo + 1);
+  for (let k = 0; k < extras.length; k++) {
+    extras[k] = extraOf(lo + k);
+    extraBelow += extras[k];
+  }
+  const result = new Map<number, SlideFrame>();
+  for (let k = 0; k < extras.length; k++) {
+    extraBelow -= extras[k];
+    const centre = zoneH / 2 + (lo + k - activeIdx) * step + (extraAbove - extraBelow) / 2;
+    const height = band + extras[k];
+    result.set(lo + k, { height, y: centre - height / 2 });
+    extraAbove += extras[k];
+  }
+  return result;
+}
+
+function driftPxFor(absIndex: number, activeIdx: number, frameHeight: number, u: number) {
+  const distance = clamp(absIndex - activeIdx, -DRIFT_MAX_DISTANCE, DRIFT_MAX_DISTANCE);
+  const target = DRIFT_TARGET_PX_AT_MAX_DISTANCE * ((STEP_U * u) / DESKTOP_STEP);
+  const raw = (distance / DRIFT_MAX_DISTANCE) * target;
+  const maxSafe = Math.max(0, (OPEN_U * u - frameHeight) / 2);
+  return clamp(raw, -maxSafe, maxSafe);
+}
+
+// The counter-scale of carouselGeometry.ts, in y: the frame is laid out at
+// the open height and shown at `height` by scaleY from its top edge; its
+// child carries the inverse, pinned to one edge, so the image paints at its
+// real size, clipped to `height`. Forward (up the strip, the next album
+// arriving from below) pins the bottom edge, backward the top.
+function frameTransformFor(x: number, y: number, height: number, openH: number) {
+  return `translate(${x}px, ${y}px) scaleY(${height / openH})`;
+}
+function counterScaleFor(height: number, openH: number) {
+  return `scaleY(${openH / height})`;
+}
+function pinnedOriginFor(travelDir: number) {
+  return travelDir > 0 ? "0 100%" : "0 0";
+}
+function driftTransformFor(driftPx: number) {
+  return `translateY(${driftPx}px)`;
+}
+
+type WrittenStyle = Partial<Record<"transform" | "counterScale" | "pinnedOrigin" | "drift" | "panel", string>>;
+
+function writeIfChanged(
+  el: HTMLElement,
+  property: "transform" | "transformOrigin" | "opacity",
+  value: string,
+  written: WrittenStyle,
+  key: keyof WrittenStyle = property as keyof WrittenStyle
+) {
+  if (written[key] === value) return;
+  el.style[property] = value;
+  written[key] = value;
+}
+
+type SlideProps = {
+  absIndex: number;
+  album: AlbumWithCover;
+  isActive: boolean;
+  priority: boolean;
+  u: number;
+  vw: number;
+  // First-paint geometry only; from then on the physics loop owns it.
+  initial: { height: number; y: number; dir: number; drift: number; onScreen: boolean };
+  frameRefs: React.RefObject<Map<number, HTMLDivElement>>;
+  counterRefs: React.RefObject<Map<number, HTMLDivElement>>;
+  imageRefs: React.RefObject<Map<number, HTMLImageElement>>;
+  panelRefs: React.RefObject<Map<number, HTMLDivElement>>;
+  writtenRef: React.RefObject<Map<number, WrittenStyle>>;
+};
+
+function sameSlide(a: SlideProps, b: SlideProps) {
+  return (
+    a.absIndex === b.absIndex &&
+    a.album === b.album &&
+    a.isActive === b.isActive &&
+    a.priority === b.priority &&
+    a.u === b.u &&
+    a.vw === b.vw
+  );
+}
+
+const Lamina = memo(function Lamina({
+  absIndex,
+  album,
+  isActive,
+  priority,
+  u,
+  vw,
+  initial: initialProp,
+  frameRefs,
+  counterRefs,
+  imageRefs,
+  panelRefs,
+  writtenRef,
+}: SlideProps) {
+  const [initial] = useState(initialProp);
+  const openH = OPEN_U * u;
+  const width = naturalWidth(album.cover, u);
+  return (
+    <div
+      ref={(el) => {
+        writtenRef.current.delete(absIndex);
+        if (el) frameRefs.current.set(absIndex, el);
+        else frameRefs.current.delete(absIndex);
+      }}
+      data-tira-lamina={album.slug}
+      data-tira-abierta={isActive ? "" : undefined}
+      className="absolute isolate block select-none overflow-hidden"
+      style={{
+        top: 0,
+        left: 0,
+        width,
+        height: openH,
+        maxWidth: "none",
+        transformOrigin: "0 0",
+        transform: frameTransformFor((vw - width) / 2, initial.y, initial.height, openH),
+      }}
+    >
+      <div
+        ref={(el) => {
+          if (el) counterRefs.current.set(absIndex, el);
+          else counterRefs.current.delete(absIndex);
+        }}
+        className="absolute inset-0"
+        style={{ transformOrigin: pinnedOriginFor(initial.dir), transform: counterScaleFor(initial.height, openH) }}
+      >
+        <Image
+          ref={(el) => {
+            if (el) imageRefs.current.set(absIndex, el);
+            else imageRefs.current.delete(absIndex);
+          }}
+          src={album.cover.src}
+          alt={album.title}
+          width={album.cover.width}
+          height={album.cover.height}
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            width,
+            height: openH,
+            maxWidth: "none",
+            objectFit: "cover",
+            transform: driftTransformFor(initial.drift),
+          }}
+          sizes={`${Math.ceil(width)}px`}
+          draggable={false}
+          priority={priority}
+          loading={priority ? undefined : initial.onScreen ? "eager" : "lazy"}
+        />
+        {/* Grain panel, as on desktop, in Javi's frame's #111111. */}
+        <div
+          ref={(el) => {
+            if (el) panelRefs.current.set(absIndex, el);
+            else panelRefs.current.delete(absIndex);
+          }}
+          data-tira-panel=""
+          className="pointer-events-none absolute inset-0"
+          style={{
+            backgroundColor: "#111111",
+            backgroundImage: `url(${GRAIN_TEXTURE})`,
+            opacity: isActive ? 0 : PANEL_OPACITY,
+          }}
+        />
+      </div>
+      {isActive && (
+        <Link href={`/album/${album.slug}`} className="absolute inset-0 block select-none" draggable={false} />
+      )}
+    </div>
+  );
+}, sameSlide);
+
+export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] }) {
+  const [geo, setGeo] = useState<Geo>(firstGeo);
+  const geoRef = useRef(geo);
+  const [initialActiveIndex] = useState(0);
+  const [activeIdx, setActiveIdx] = useState(initialActiveIndex);
+  const [directionSnapshot, setDirectionSnapshot] = useState(1);
+
+  const offsetPxRef = useRef(0);
+  const velocityRef = useRef(0);
+  const isFastRef = useRef(false);
+  const wasFastRef = useRef(false);
+  const snapIdxRef = useRef<number | null>(null);
+  const snapDirRef = useRef(1);
+  const snapVelocityRef = useRef(0);
+  const snapFreeRef = useRef(0);
+  const snapFreeMinRef = useRef(0);
+  const activeIdxRef = useRef(activeIdx);
+  const travelDirRef = useRef(1);
+  const lastFrameTimeRef = useRef<number | null>(null);
+  // Input since the last frame, in px of desktop velocity per reference
+  // frame before scaling (T2 wires the gestures).
+  const pendingInputRef = useRef(0);
+  const pendingKeyStepsRef = useRef(0);
+  const isDraggingRef = useRef(false);
+
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const zoneRef = useRef<HTMLDivElement | null>(null);
+  const infoRef = useRef<HTMLDivElement | null>(null);
+  const rowRef = useRef<HTMLDivElement | null>(null);
+  const rowTransformRef = useRef("");
+  const frameRefs = useRef(new Map<number, HTMLDivElement>());
+  const counterRefs = useRef(new Map<number, HTMLDivElement>());
+  const imageRefs = useRef(new Map<number, HTMLImageElement>());
+  const panelRefs = useRef(new Map<number, HTMLDivElement>());
+  const writtenRef = useRef(new Map<number, WrittenStyle>());
+  const opennessRef = useRef(new Map<number, number>());
+  const opennessVelocityRef = useRef(new Map<number, number>());
+  const imageAnchorDirRef = useRef(new Map<number, number>());
+  const driftRef = useRef(new Map<number, number>());
+
+  const sps = slotsPerSide(geo.zoneH, geo.u);
+  const lo = activeIdx - sps;
+  const hi = activeIdx + sps;
+  const initialFrame = computeFrame(activeIdx, new Map([[activeIdx, 1]]), lo, hi, geo.zoneH, geo.u);
+  const activeAlbum = albums[mod(activeIdx, albums.length)];
+
+  // The strip zone, measured in the DOM: from the bottom of `← Suquia` (the
+  // page's only link to "/", spec 020 amendment 1) to the top of the info
+  // block. Again on every resize, including the visual viewport's (Safari's
+  // bars, M10).
+  const measure = useCallback(() => {
+    const root = rootRef.current;
+    const info = infoRef.current;
+    if (!root || !info) return;
+    const rootRect = root.getBoundingClientRect();
+    const suquia = root.closest("main")?.querySelector<HTMLElement>('a[href="/"]');
+    const zoneTop = suquia ? Math.max(0, suquia.getBoundingClientRect().bottom - rootRect.top) : 0;
+    const zoneH = Math.max(0, rootRect.height - info.offsetHeight - zoneTop);
+    const next: Geo = { u: unitFor(), vw: window.innerWidth, zoneTop, zoneH };
+    const prev = geoRef.current;
+    if (prev.u === next.u && prev.vw === next.vw && prev.zoneTop === next.zoneTop && prev.zoneH === next.zoneH) return;
+    geoRef.current = next;
+    setGeo(next);
+  }, []);
+
+  useLayoutEffect(() => {
+    measure();
+  }, [measure, geo.u]);
+
+  useEffect(() => {
+    const vv = window.visualViewport;
+    window.addEventListener("resize", measure);
+    vv?.addEventListener("resize", measure);
+    return () => {
+      window.removeEventListener("resize", measure);
+      vv?.removeEventListener("resize", measure);
+    };
+  }, [measure]);
+
+  // The physics loop: AlbumsCarousel.tsx's, in y, with every px-per-frame
+  // constant scaled by k = STEP / DESKTOP_STEP. See the desktop file for the
+  // comments on each step; only what differs is commented here.
+  useEffect(() => {
+    let rafId: number;
+
+    function tick(now: number) {
+      rafId = requestAnimationFrame(tick);
+      const dt = Math.min(now - (lastFrameTimeRef.current ?? now), MAX_DT_MS);
+      lastFrameTimeRef.current = now;
+      const { u, vw, zoneH } = geoRef.current;
+      const step = STEP_U * u;
+      const band = BAND_U * u;
+      const openH = OPEN_U * u;
+      const k = step / DESKTOP_STEP;
+      const openSpeed = OPEN_SPEED * k;
+      const slowSpeed = SLOW_SPEED * k;
+
+      // 1. Velocity.
+      const frames = dt / REFERENCE_FRAME_MS;
+      let input = pendingInputRef.current;
+      pendingInputRef.current = 0;
+      const dragInput = isDraggingRef.current ? input : 0;
+      const keySteps = pendingKeyStepsRef.current;
+      pendingKeyStepsRef.current = 0;
+      if (keySteps !== 0) {
+        const dir = Math.sign(keySteps);
+        if (snapIdxRef.current === null) {
+          snapVelocityRef.current = (velocityRef.current * 1000) / REFERENCE_FRAME_MS;
+          snapFreeRef.current = Math.max(0, velocityRef.current * dir);
+          snapFreeMinRef.current = snapFreeRef.current;
+        }
+        snapIdxRef.current = (snapIdxRef.current ?? activeIdxRef.current) + keySteps;
+        snapDirRef.current = dir;
+        wasFastRef.current = false;
+      }
+      if (snapIdxRef.current !== null) {
+        const dir = snapDirRef.current;
+        snapFreeRef.current = (snapFreeRef.current + input * dir) * FRICTION ** frames;
+        snapFreeMinRef.current = Math.min(snapFreeMinRef.current, snapFreeRef.current);
+        if (dragInput !== 0 || input * dir < 0 || snapFreeRef.current > snapFreeMinRef.current + SNAP_RESUME_PX * k) {
+          velocityRef.current = (snapVelocityRef.current * REFERENCE_FRAME_MS) / 1000;
+          snapIdxRef.current = null;
+        } else {
+          input = 0;
+        }
+      }
+      if (snapIdxRef.current === null) {
+        velocityRef.current += input;
+        velocityRef.current *= FRICTION ** frames;
+        const speed = Math.abs(velocityRef.current);
+        if (speed > openSpeed) {
+          isFastRef.current = true;
+          wasFastRef.current = true;
+        } else if (speed < slowSpeed) isFastRef.current = false;
+        if (!isFastRef.current && wasFastRef.current && !isDraggingRef.current) {
+          const dir = Math.sign(velocityRef.current) || travelDirRef.current;
+          const stopPx = offsetPxRef.current + (velocityRef.current * FRICTION) / (1 - FRICTION);
+          const steps = clamp(Math.round((stopPx * dir) / step), 0, 1);
+          snapIdxRef.current = activeIdxRef.current + dir * steps;
+          snapDirRef.current = dir;
+          snapVelocityRef.current = (velocityRef.current * 1000) / REFERENCE_FRAME_MS;
+          snapFreeRef.current = velocityRef.current * dir;
+          snapFreeMinRef.current = snapFreeRef.current;
+          wasFastRef.current = false;
+        }
+      }
+
+      // 2. Position.
+      if (snapIdxRef.current !== null) {
+        const snapTarget = (snapIdxRef.current - activeIdxRef.current) * step;
+        let [offset, snapVelocity] = springStep(offsetPxRef.current, snapVelocityRef.current, snapTarget, dt);
+        if (Math.abs(offset - snapTarget) < SNAP_SETTLE_PX && Math.abs(snapVelocity) < 0.1) {
+          offset = snapTarget;
+          snapVelocity = 0;
+        }
+        offsetPxRef.current = offset;
+        snapVelocityRef.current = snapVelocity;
+        velocityRef.current = (snapVelocity * REFERENCE_FRAME_MS) / 1000;
+      } else {
+        offsetPxRef.current += velocityRef.current * stepDistanceFactor(frames);
+      }
+
+      // 3. Commit at half a step.
+      const prevActiveIdx = activeIdxRef.current;
+      while (Math.abs(offsetPxRef.current) > step / 2) {
+        const dir = Math.sign(offsetPxRef.current);
+        travelDirRef.current = dir;
+        activeIdxRef.current += dir;
+        offsetPxRef.current -= dir * step;
+      }
+      if (
+        snapIdxRef.current === activeIdxRef.current &&
+        offsetPxRef.current === 0 &&
+        snapVelocityRef.current === 0 &&
+        Math.abs(snapFreeRef.current) < SNAP_RELEASE_PX * k
+      ) {
+        snapIdxRef.current = null;
+      }
+      if (activeIdxRef.current !== prevActiveIdx) {
+        setActiveIdx(activeIdxRef.current);
+        setDirectionSnapshot(travelDirRef.current);
+        imageAnchorDirRef.current.set(prevActiveIdx, travelDirRef.current);
+        imageAnchorDirRef.current.set(activeIdxRef.current, travelDirRef.current);
+      }
+
+      // 4. Openness targets. Every slide has the same extra height when
+      // open, so the trail's extra px map to openness over that.
+      const spsNow = slotsPerSide(zoneH, u);
+      const frameLo = activeIdxRef.current - spsNow;
+      const frameHi = activeIdxRef.current + spsNow;
+      const speedNow = Math.abs(velocityRef.current);
+      const trailSpeed = clamp((speedNow - slowSpeed) / (TRAIL_FULL_SPEED * k - slowSpeed), 0, 1);
+      const openFade = clamp((FAST_OPENNESS_SPEED * k - speedNow) / (FAST_OPENNESS_SPEED * k - slowSpeed), 0, 1);
+      const activeTarget = FAST_OPENNESS + (1 - FAST_OPENNESS) * openFade;
+      for (let absIndex = frameLo; absIndex <= frameHi; absIndex++) {
+        let target = absIndex === activeIdxRef.current ? activeTarget : 0;
+        const behind = (activeIdxRef.current - absIndex) * travelDirRef.current;
+        if (behind >= 1 && trailSpeed > 0) {
+          const extraPx = TRAIL_MAX_PX * k * trailSpeed * TRAIL_DECAY ** (behind - 1);
+          target = Math.min(1, extraPx / (openH - band));
+        }
+        const current = opennessRef.current.get(absIndex) ?? 0;
+        const currentVelocity = opennessVelocityRef.current.get(absIndex) ?? 0;
+        if (current !== target || currentVelocity !== 0) {
+          let [next, nextVelocity] = springStep(current, currentVelocity, target, dt);
+          if (next < 0 || next > 1) {
+            next = clamp(next, 0, 1);
+            nextVelocity = 0;
+          }
+          if (Math.abs(next - target) < 1e-5 && Math.abs(nextVelocity) < 1e-3) {
+            next = target;
+            nextVelocity = 0;
+          }
+          opennessRef.current.set(absIndex, next);
+          opennessVelocityRef.current.set(absIndex, nextVelocity);
+        }
+        if (!imageAnchorDirRef.current.has(absIndex)) {
+          imageAnchorDirRef.current.set(absIndex, travelDirRef.current);
+        }
+      }
+      for (const key of opennessRef.current.keys()) {
+        const settled = opennessRef.current.get(key) === 0 && (opennessVelocityRef.current.get(key) ?? 0) === 0;
+        if ((key < frameLo - 2 || key > frameHi + 2) && settled) {
+          opennessRef.current.delete(key);
+          opennessVelocityRef.current.delete(key);
+        }
+      }
+      for (const key of imageAnchorDirRef.current.keys()) {
+        if (key < frameLo - 2 || key > frameHi + 2) imageAnchorDirRef.current.delete(key);
+      }
+      for (const key of driftRef.current.keys()) {
+        if (key < frameLo - 2 || key > frameHi + 2) driftRef.current.delete(key);
+      }
+
+      // 5. Write: the row carries -offsetPx, each slide its frame.
+      const travelDir = travelDirRef.current;
+      const rowTransform = `translateY(${-offsetPxRef.current}px)`;
+      if (rowRef.current && rowTransform !== rowTransformRef.current) {
+        rowRef.current.style.transform = rowTransform;
+        rowTransformRef.current = rowTransform;
+      }
+      const frame = computeFrame(activeIdxRef.current, opennessRef.current, frameLo, frameHi, zoneH, u);
+      frame.forEach(({ height, y }, absIndex) => {
+        let written = writtenRef.current.get(absIndex);
+        if (!written) {
+          written = {};
+          writtenRef.current.set(absIndex, written);
+        }
+        const width = naturalWidth(albums[mod(absIndex, albums.length)].cover, u);
+        const frameEl = frameRefs.current.get(absIndex);
+        if (frameEl) writeIfChanged(frameEl, "transform", frameTransformFor((vw - width) / 2, y, height, openH), written);
+        const counterEl = counterRefs.current.get(absIndex);
+        if (counterEl) {
+          writeIfChanged(counterEl, "transform", counterScaleFor(height, openH), written, "counterScale");
+          const anchorDir = imageAnchorDirRef.current.get(absIndex) ?? travelDir;
+          writeIfChanged(counterEl, "transformOrigin", pinnedOriginFor(anchorDir), written, "pinnedOrigin");
+        }
+        const imageEl = imageRefs.current.get(absIndex);
+        if (imageEl) {
+          const targetHeight = absIndex === activeIdxRef.current ? openH : band;
+          const folding =
+            Math.abs(absIndex - activeIdxRef.current) <= 1 && Math.abs(height - targetHeight) > OPEN_EPSILON_PX;
+          if (folding || !driftRef.current.has(absIndex)) {
+            driftRef.current.set(absIndex, driftPxFor(absIndex, activeIdxRef.current, height, u));
+          }
+          writeIfChanged(imageEl, "transform", driftTransformFor(driftRef.current.get(absIndex)!), written, "drift");
+        }
+        const panelEl = panelRefs.current.get(absIndex);
+        if (panelEl) {
+          const openness = opennessRef.current.get(absIndex) ?? 0;
+          writeIfChanged(panelEl, "opacity", (PANEL_OPACITY * (1 - openness)).toFixed(3), written, "panel");
+        }
+      });
+    }
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [albums]);
+
+  // Keyboard, as on desktop: a key snaps to the next album. The next album
+  // is the one below, so ArrowDown goes forward.
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "ArrowDown") pendingKeyStepsRef.current += 1;
+      else if (e.key === "ArrowUp") pendingKeyStepsRef.current -= 1;
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  // A read-only probe for the diagnostic (scripts/lib/carruselMovil.mjs),
+  // like window.__atlas (spec 016).
+  useEffect(() => {
+    const w = window as unknown as { __tira?: unknown };
+    w.__tira = {
+      get estado() {
+        const zone = zoneRef.current?.getBoundingClientRect();
+        const { u, zoneH } = geoRef.current;
+        return {
+          u,
+          activo: activeIdxRef.current,
+          slug: albums[mod(activeIdxRef.current, albums.length)].slug,
+          offsetPx: offsetPxRef.current,
+          velocidad: velocityRef.current,
+          encajando: snapIdxRef.current !== null,
+          apertura: Object.fromEntries(opennessRef.current),
+          zona: zone ? { top: zone.top, bottom: zone.top + zoneH, height: zoneH } : null,
+        };
+      },
+    };
+    return () => {
+      delete w.__tira;
+    };
+  }, [albums]);
+
+  const { u, vw, zoneTop, zoneH } = geo;
+  const clipInset = CLIP_INSET_U * u;
+  const slideIndices = Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
+
+  return (
+    <div ref={rootRef} data-tira="" className="relative flex h-full w-full flex-col overflow-hidden">
+      <div ref={zoneRef} className="relative min-h-0 flex-1" style={{ marginTop: zoneTop }}>
+        <div className="absolute inset-x-0 overflow-hidden" style={{ top: clipInset, bottom: clipInset }}>
+          <div
+            ref={rowRef}
+            className="absolute inset-x-0"
+            style={{ top: -clipInset, height: zoneH, willChange: "transform" }}
+          >
+            {slideIndices.map((absIndex) => {
+              const album = albums[mod(absIndex, albums.length)];
+              const init = initialFrame.get(absIndex)!;
+              return (
+                <Lamina
+                  key={absIndex}
+                  absIndex={absIndex}
+                  album={album}
+                  isActive={absIndex === activeIdx}
+                  priority={absIndex === initialActiveIndex}
+                  u={u}
+                  vw={vw}
+                  initial={{
+                    height: init.height,
+                    y: init.y,
+                    dir: directionSnapshot,
+                    drift: driftPxFor(absIndex, activeIdx, init.height, u),
+                    onScreen: init.y + init.height > 0 && init.y < zoneH,
+                  }}
+                  frameRefs={frameRefs}
+                  counterRefs={counterRefs}
+                  imageRefs={imageRefs}
+                  panelRefs={panelRefs}
+                  writtenRef={writtenRef}
+                />
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* The info block (Javi's frame, n_aa), fixed under the strip (answer
+          5): only its text changes with the album. */}
+      <div
+        ref={infoRef}
+        data-tira-info=""
+        className="flex items-start justify-between"
+        style={{ paddingLeft: SIDE_U * u, paddingRight: SIDE_U * u, paddingBottom: INFO_BOTTOM_U * u }}
+      >
+        <div className="flex flex-col gap-[6px]">
+          <p data-tira-titulo="" className="font-serif text-[30px] font-medium leading-[34px] text-[#111]">
+            {activeAlbum.title}
+          </p>
+          <p data-tira-lugar="" className="text-[12px] uppercase tracking-[0.18em] text-[#888]">
+            {activeAlbum.location} — {activeAlbum.year}
+          </p>
+        </div>
+        <span data-tira-contador="" className="pt-[10px] text-[14px] tabular-nums text-[#666]">
+          {String(mod(activeIdx, albums.length) + 1).padStart(2, "0")} / {String(albums.length).padStart(2, "0")}
+        </span>
+      </div>
+    </div>
+  );
+}

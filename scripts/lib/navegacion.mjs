@@ -65,9 +65,12 @@ function medirPagina() {
   const contador = [...document.querySelectorAll("span.tabular-nums")].find((s) => /^\d\d \/ \d\d$/.test(s.textContent.trim()));
   const osm = [...document.querySelectorAll("a, span")].find((n) => /OpenStreetMap/.test(n.textContent) && n.children.length === 0);
   const tour = document.querySelector("[data-atlas-tour]");
-  const titulo = document.querySelector("p.album-title");
-  const desc = titulo ? titulo.parentElement.querySelector("p.uppercase") : null;
-  const contCarrusel = [...document.querySelectorAll("div.tabular-nums")].find((d) => getComputedStyle(d).position === "fixed");
+  // Spec 024: en movil, /albums es la tira vertical, con su propio bloque
+  // de informacion (data-tira-*); fuera, el carrusel de escritorio.
+  const tira = document.querySelector("[data-tira-info]");
+  const titulo = tira ? tira.querySelector("[data-tira-titulo]") : document.querySelector("p.album-title");
+  const desc = tira ? tira.querySelector("[data-tira-lugar]") : titulo ? titulo.parentElement.querySelector("p.uppercase") : null;
+  const contCarrusel = tira ? tira.querySelector("[data-tira-contador]") : [...document.querySelectorAll("div.tabular-nums")].find((d) => getComputedStyle(d).position === "fixed");
   const panel = document.querySelector("[data-panel-movil]");
   const disparador = document.querySelector("[data-panel-disparador]");
   return {

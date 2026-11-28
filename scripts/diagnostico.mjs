@@ -23,6 +23,7 @@ import { seccionNavegacion, MOVIL } from "./lib/navegacion.mjs";
 import { seccionLandingMovil } from "./lib/landingMovil.mjs";
 import { seccionNotasMovil, medirCajasNotas, compararCajasNotas } from "./lib/notasMovil.mjs";
 import { seccionAlbumMovil, medirCajasAlbum, compararCajasAlbum } from "./lib/albumMovil.mjs";
+import { seccionCarruselMovil } from "./lib/carruselMovil.mjs";
 import { fotosVistas, lineaVistas, perderContextos, calidadLanding, CREATE_IMAGE_BITMAP_RECHAZA, CREATE_IMAGE_BITMAP_VACIO_DESDE_IMG, CREATE_IMAGE_BITMAP_VACIO_SIEMPRE, ESPERA_RED_MS } from "./lib/fallos-gl.mjs";
 
 const PORT = 3100;
@@ -821,6 +822,13 @@ if (deviceMode && (!only || only.startsWith("/album/"))) {
 if (deviceMode && (!only || only.startsWith("/album/"))) {
   const amSlugs = only ? [only.slice("/album/".length)] : [...readFileSync(new URL("../src/data/photos.ts", import.meta.url), "utf8").matchAll(/^\s*slug: "([^"]+)",$/gm)].map((x) => x[1]);
   await seccionAlbumMovil({ browser, BASE, CTX, log, rule, addInv, slugs: amSlugs, motor: DEV.motor });
+}
+// ---------- carrusel-movil ----------
+// Spec 024: /albums en movil, la tira vertical (scripts/lib/carruselMovil.mjs).
+// Solo con --dispositivo; fuera de movil (iPad en horizontal) comprueba que
+// sigue el carrusel de escritorio.
+if (deviceMode && (!only || only === "/albums")) {
+  await seccionCarruselMovil({ browser, BASE, CTX, log, rule, addInv });
 }
 
 if (!deviceMode && (!only || only.startsWith("/album/"))) {
