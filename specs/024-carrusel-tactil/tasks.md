@@ -4,12 +4,16 @@
 
 Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores, con su comprobacion, y se commitea al verificarse.
 
-- [ ] **T0** · Linea base
+- [x] **T0** · Linea base
   - Fichero(s): `scripts/diagnostico.mjs` (captura de `/albums` en `--capturas-guardar` / `--capturas-comparar`)
   - Comprobacion:
     - **Escritorio con build:** `--capturas-guardar <scratchpad>/024-capturas-base`;
     - `medir-carrusel --geometria`, contra `evidencia/2026-10-26_012-geometria-ref.json`;
     - **los cinco perfiles y `ipad --horizontal`:** sin fallos nuevos frente al cierre de la 023, salvo los de `/albums` ya conocidos.
+  - **Medido el 2026-11-28**, codigo de `6db6b65`, con build y sin `npm run dev`. Salidas en el scratchpad: `2026-11-28_024-t0-<perfil>.txt` (`escritorio`, `geometria`, `iphone`, `iphone-max`, `ipad-mini`, `ipad`, `iphone-h`, `ipad-h`).
+    - **Escritorio:** 551/553. Los 2 fallos son la duracion del fundido en `transicion reduced` (412 y 417 ms), los mismos que en T0 de la 023. Capturas en `024-capturas-base/`, `albums.png` incluida.
+    - **La referencia de la 012 no existe:** `evidencia/2026-10-26_012-geometria-ref.json` nunca se copio a `evidencia/`. Se quedo en el scratchpad de aquella sesion, que ya no esta (buscado en todos los scratchpads). `CLAUDE.md` la cita sin que exista. `medir-carrusel` midio y guardo antes de fallar al comparar: llegada con 7 laminas en pantalla; `ArrowRight`/`ArrowLeft` x2 con 9, en reposo a 450–519 ms. **CA2 compara contra `2026-11-28_024-t0-geometria.json`**, medida antes de cualquier codigo de esta spec. Javi la copia a `evidencia/` como referencia nueva.
+    - **Moviles:** `iphone` 184/184, `iphone-max` 184/184, `ipad-mini` 185/185, `iphone-h` 183/183. `ipad` 183/185: «deslizar cambia de album», con y sin reduced motion, como en la 023. `ipad-h` 83/93: los `goto` agotados en las 6 rutas, la landing-photo a opacity < 1, CA9 dpr y el carrusel, todos ya en el cierre de la 023. Ninguno nuevo.
 - [ ] **T1** · Fisica a `carouselPhysics.ts`, envoltorio y tira en reposo
   - Fichero(s): `carouselPhysics.ts`, `AlbumsCarousel.tsx` (solo imports y `movil:invisible`), `CarruselAlbumes.tsx`, `TiraAlbumesMovil.tsx` (maqueta en reposo, sin gestos), `albums/page.tsx`, `globals.css`, `scripts/lib/carruselMovil.mjs` (CA5, CA6, CA7)
   - Comprobacion:
@@ -35,7 +39,7 @@ Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores, con su co
 
 ## Cierre
 
-- [ ] Javi para su `npm run dev`. `node scripts/diagnostico.mjs` con build en escritorio (CA1, CA2, CA3) y `medir-carrusel --comparar`; los cinco perfiles y `ipad --horizontal` (CA4 a CA13). Salidas en el scratchpad para copiar a `evidencia/`
+- [ ] Javi para su `npm run dev`. `node scripts/diagnostico.mjs` con build en escritorio (CA1, CA2, CA3) y `medir-carrusel --comparar <T0>` (la geometria de T0, ver arriba); los cinco perfiles y `ipad --horizontal` (CA4 a CA13). Salidas en el scratchpad para copiar a `evidencia/`
 - [ ] Push de la rama (Javi) y preview de Vercel. CA14: Javi en el iPhone 13 y el iPad mini
 - [ ] `CLAUDE.md` y `docs/design-spec-v2.md` (§2, §6 y Motion inventory #3 y #4) actualizados; `docs/ESTADO.md`: M8 (en vertical) y M10 (carrusel)
 - [ ] Estado de `spec.md` → Implementada

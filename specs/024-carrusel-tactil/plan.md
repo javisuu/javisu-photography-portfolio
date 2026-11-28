@@ -100,7 +100,7 @@ La tira mide su zona en cada `resize` (y con `visualViewport`) y centra la abier
 - **Rama:** `feat/024-carrusel-tactil`.
 - **Como se revierte:** `git revert` de los commits de la rama. El envoltorio es el unico punto de entrada: dejarlo montando siempre `AlbumsCarousel` apaga la tira entera.
 - **Que avisaria de que esto ha roto algo:**
-  - en escritorio: `medir-carrusel --geometria --comparar evidencia/2026-10-26_012-geometria-ref.json`, las capturas de T0 y la seccion `transicion`;
+  - en escritorio: `medir-carrusel --geometria --comparar evidencia/2026-11-28_024-t0-geometria.json`, las capturas de T0 y la seccion `transicion`;
   - en movil: `carrusel-movil`, `navegacion` y «deslizar cambia de album».
 
 ## Verificacion
@@ -108,7 +108,7 @@ La tira mide su zona en cada `resize` (y con `visualViewport`) y centra la abier
 | Comprobacion | CA | Salida |
 |---|---|---|
 | `node scripts/diagnostico.mjs --capturas-comparar <T0>` con build | CA1, CA2, CA3 | `evidencia/AAAA-MM-DD_024-escritorio.txt` |
-| `node scripts/medir-carrusel.mjs --geometria <salida> --comparar evidencia/2026-10-26_012-geometria-ref.json` | CA2 | `evidencia/AAAA-MM-DD_024-geometria.txt` |
+| `node scripts/medir-carrusel.mjs --geometria <salida> --comparar evidencia/2026-11-28_024-t0-geometria.json` | CA2 | `evidencia/AAAA-MM-DD_024-geometria.txt` |
 | `--dispositivo` en los cinco perfiles y en `ipad --horizontal` (`carrusel-movil`, `navegacion`, `album-movil`, `notas-movil`) | CA4 a CA13 | `evidencia/AAAA-MM-DD_024-<perfil>.txt` |
 | Javi en el iPhone 13 y el iPad mini, sobre la preview | CA14 | En `tasks.md`, con sus palabras |
 

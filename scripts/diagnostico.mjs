@@ -2204,7 +2204,9 @@ if (CAP && !deviceMode && !only) {
   // Spec 023: tambien el final de dos albumes (NEXT ALBUM y pie de pagina),
   // con la pagina bajada hasta abajo.
   const capRoutes = [["landing", "/", {}], ...(album ? [["album", album, {}]] : []), ["atlas", "/atlas", { reducedMotion: "reduce" }],
-    ["album-america-final", "/album/america", { final: true }], ["album-sol-final", "/album/sol", { final: true }]];
+    ["album-america-final", "/album/america", { final: true }], ["album-sol-final", "/album/sol", { final: true }],
+    // Spec 024: el carrusel en reposo, que la tira movil no debe tocar.
+    ["albums", "/albums", {}]];
   for (const [name, route, { final, ...opts }] of capRoutes) {
     const ctx = await browser.newContext({ ...CTX, ...opts });
     const p = await ctx.newPage();
