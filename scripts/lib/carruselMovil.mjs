@@ -16,6 +16,7 @@
 // sonda de solo lectura window.__tira.
 
 import { MOVIL, MOVIL_H } from "./navegacion.mjs";
+import { touchSwipe } from "./dispositivo.mjs";
 
 const LIENZO = 390;
 const ABIERTA = 268, BANDA = 56, HUECO = 6, MARGEN = 16;
@@ -201,4 +202,225 @@ export async function seccionCarruselMovil({ browser, BASE, CTX, log, rule, addI
       addInv("/albums", `carrusel-movil · CA5 con ${RECORTE_SAFARI} px menos de alto`, !e.length, e.slice(0, 6).join("; "));
     }
   }
+
+  await gestos({ browser, BASE, CTX, log, addInv });
+}
+
+// ---------------------------------------------------------------------------
+// T2: CA8, CA9 y CA10, con toques reales de CDP.
+
+const PASO = BANDA + HUECO;
+const ESPERA_REPOSO = 1500;
+const ESPERA_RAPIDO = 3500;
+const ASIENTO_MAX_MS = 1000;
+const DESPLIEGUE = [450, 550];
+const FUNDIDO = [170, 230];
+
+// Graba un registro por frame, despues del bucle de la tira (que se
+// registro antes): el indice activo, su desplazamiento, el centro, alto y
+// opacidad de la lamina activa, la opacidad del bloque, y el tamaño de
+// layout (offsetWidth x offsetHeight) de cada lamina montada.
+async function grabar(p) {
+  await p.evaluate(() => {
+    window.__grab = [];
+    window.__grabando = true;
+    const f = (t) => {
+      if (!window.__grabando) return;
+      const e = window.__tira?.estado;
+      if (e) {
+        const el = document.querySelector(`[data-tira-indice="${e.activo}"]`);
+        const b = el?.getBoundingClientRect();
+        const info = document.querySelector("[data-tira-info]");
+        window.__grab.push({
+          t, activo: e.activo, off: e.offsetPx, encajando: e.encajando,
+          c: b ? (b.top + b.bottom) / 2 : null, h: b?.height ?? null,
+          op: el ? parseFloat(getComputedStyle(el).opacity) : null,
+          opInfo: info ? parseFloat(getComputedStyle(info).opacity) : null,
+          lay: [...document.querySelectorAll("[data-tira-indice]")].map((l) => `${l.getAttribute("data-tira-lamina")}:${l.offsetWidth}x${l.offsetHeight}`),
+        });
+      }
+      requestAnimationFrame(f);
+    };
+    requestAnimationFrame(f);
+  });
+}
+
+async function parar(p) {
+  return p.evaluate(() => { window.__grabando = false; return window.__grab; });
+}
+
+const ahora = (p) => p.evaluate(() => performance.now());
+const estado = (p) => p.evaluate(() => window.__tira?.estado ?? null).catch(() => null);
+
+// Un deslizamiento de `px` (positivo, hacia arriba) a `vel` px por toque de
+// 16 ms, centrado en la abierta. Devuelve el registro y el instante en que
+// se levanta el dedo.
+async function deslizar(p, cdp, x, c0, px, vel, espera) {
+  await grabar(p);
+  const pasos = Math.max(2, Math.ceil(Math.abs(px) / vel));
+  await touchSwipe(cdp, { x, y: c0 + px / 2 }, { x, y: c0 - px / 2 }, { steps: pasos, stepMs: 16 });
+  const suelta = await ahora(p);
+  await p.waitForTimeout(espera);
+  return { reg: await parar(p), suelta };
+}
+
+// CA8 de un deslizamiento lento: el cambio llega a medio paso, con la
+// lamina nueva aun fuera del centro, y al soltar se asienta centrada.
+function ca8Lento(reg, suelta, a0, c0, paso, sentido) {
+  const errores = [];
+  const fin = reg.at(-1);
+  if (!fin || fin.activo !== a0 + sentido) errores.push(`activo ${a0} -> ${fin?.activo} (esperado ${a0 + sentido})`);
+  const i = reg.findIndex((r) => r.activo !== a0);
+  if (i < 0) return [...errores, "no hubo cambio"];
+  const r = reg[i];
+  const recorrido = (r.activo - a0) * paso + r.off;
+  const previo = i > 0 ? (reg[i - 1].activo - a0) * paso + reg[i - 1].off : 0;
+  if (Math.abs(previo) > paso / 2 + 0.01 || Math.abs(recorrido) < paso / 2 - 0.01) errores.push(`cambio con recorrido ${r1(previo)} -> ${r1(recorrido)} (medio paso ${r1(paso / 2)})`);
+  if (Math.abs(r.c - c0) <= 1) errores.push(`la nueva ya estaba centrada al cambiar (${r1(r.c)})`);
+  let ultimo = -1;
+  reg.forEach((x, j) => { if (x.activo !== fin.activo || Math.abs(x.c - c0) > 1) ultimo = j; });
+  const asiento = ultimo + 1 < reg.length ? reg[ultimo + 1].t - suelta : Infinity;
+  if (!(asiento <= ASIENTO_MAX_MS)) errores.push(`asentada a ${r1(asiento)} ms de soltar (max ${ASIENTO_MAX_MS})`);
+  return { errores, cambio: recorrido, centroCambio: r.c, asiento };
+}
+
+async function gestos({ browser, BASE, CTX, log, addInv }) {
+  const { ctx, p } = await abrir(browser, CTX, BASE);
+  let cdp;
+  try { cdp = await ctx.newCDPSession(p); } catch {
+    await ctx.close();
+    log("  NO MEDIBLE CA8 a CA10: sin CDP para toques reales en este motor");
+    return;
+  }
+  const e0 = await estado(p);
+  const m0 = await medir(p).catch(() => null);
+  const ab0 = m0?.laminas.find((l) => l.abierta);
+  if (!e0 || !ab0) {
+    await ctx.close();
+    addInv("/albums", "carrusel-movil · CA8 tira medible", false, "sin __tira o sin abierta");
+    return;
+  }
+  const u = e0.u, paso = PASO * u, x = m0.vw / 2;
+  const c0 = (ab0.caja.t + ab0.caja.b) / 2;
+  const slugs = [e0.slug];
+
+  // CA8: lento hacia arriba y hacia abajo (~1,5 px por toque).
+  const e8 = [];
+  for (const sentido of [1, -1]) {
+    const a0 = (await estado(p)).activo;
+    const { reg, suelta } = await deslizar(p, cdp, x, c0, sentido * 0.75 * paso, 1.5, ESPERA_REPOSO);
+    const res = ca8Lento(reg, suelta, a0, c0, paso, sentido);
+    const errs = Array.isArray(res) ? res : res.errores;
+    log(`  CA8 lento ${sentido > 0 ? "arriba" : "abajo"}: ${a0} -> ${reg.at(-1)?.activo} · cambio a ${r1(res.cambio)} px (medio paso ${r1(paso / 2)}), nueva a ${r1(res.centroCambio - c0)} px del centro · asentada a ${r1(res.asiento)} ms`);
+    e8.push(...errs.map((x) => `${sentido > 0 ? "arriba" : "abajo"}: ${x}`));
+  }
+  // Rapido hacia arriba: encadena y encaja en uno.
+  {
+    const a0 = (await estado(p)).activo;
+    const { reg } = await deslizar(p, cdp, x, c0, 2.5 * paso, 2.5 * paso / 6, ESPERA_RAPIDO);
+    const fin = reg.at(-1);
+    const e = await estado(p);
+    log(`  CA8 rapido arriba: ${a0} -> ${fin?.activo} · centro final a ${r1(fin && fin.c - c0)} px · encajando ${e?.encajando}`);
+    if (!fin || fin.activo - a0 < 2) e8.push(`rapido: ${a0} -> ${fin?.activo} (al menos 2)`);
+    if (!fin || Math.abs(fin.c - c0) > 1 || e?.encajando || Math.abs(e?.offsetPx ?? 1) > 0.01) e8.push(`rapido: no encaja (centro ${r1(fin && fin.c - c0)}, offset ${r1(e?.offsetPx)})`);
+  }
+  addInv("/albums", "carrusel-movil · CA8 deslizar cambia a medio paso y se asienta centrada", !e8.length, e8.slice(0, 6).join("; "));
+
+  // CA9: solo transform y opacity; el despliegue con una flecha.
+  {
+    await grabar(p);
+    const t0 = await p.evaluate(() => { const t = performance.now(); window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown" })); return t; });
+    await p.waitForTimeout(ESPERA_REPOSO);
+    const reg = await parar(p);
+    const alto = ABIERTA * u;
+    let ultimo = -1;
+    // La tolerancia en u, como todo en la tira: el muelle es el mismo, y
+    // 0,5 px fijos le piden mas tiempo cuanto mayor es la pantalla.
+    const tol = 0.5 * u;
+    reg.forEach((r, j) => { if (Math.abs(r.h - alto) > tol || Math.abs(r.c - c0) > tol) ultimo = j; });
+    const despliegue = ultimo + 1 < reg.length ? reg[ultimo + 1].t - t0 : Infinity;
+    const lay = layoutCambia(reg);
+    log(`  CA9 despliegue con ArrowDown: en reposo a ${r1(despliegue)} ms · layout de laminas ${lay.length ? lay.join(", ") : "constante"}`);
+    const e9 = [];
+    if (!(despliegue >= DESPLIEGUE[0] && despliegue <= DESPLIEGUE[1])) e9.push(`despliegue ${r1(despliegue)} ms (${DESPLIEGUE.join("–")})`);
+    if (lay.length) e9.push(`layout cambia: ${lay.slice(0, 3).join(", ")}`);
+    addInv("/albums", "carrusel-movil · CA9 solo transform y opacity, despliegue 450–550 ms", !e9.length, e9.join("; "));
+  }
+
+  // CA10: circular. Cuatro pasos lentos arriba vuelven al de partida, y
+  // cuatro abajo tambien; sobre la primera asoma la banda de la cuarta.
+  {
+    // Vuelta a la primera para empezar en 01.
+    const inicio = (await estado(p)).activo;
+    for (let i = 0; i < ((inicio % 4) + 4) % 4; i++) {
+      await p.keyboard.press("ArrowUp");
+      await p.waitForTimeout(ESPERA_CAMBIO);
+    }
+    const a0 = (await estado(p)).activo;
+    const s0 = (await estado(p)).slug;
+    const vistos = [];
+    for (const sentido of [1, -1]) {
+      for (let i = 0; i < 4; i++) {
+        await deslizar(p, cdp, x, c0, sentido * 0.75 * paso, 1.5, ESPERA_REPOSO);
+        const e = await estado(p);
+        vistos.push(`${e.activo}:${e.slug}`);
+        if (sentido > 0) slugs.push(e.slug);
+      }
+    }
+    const e = await estado(p);
+    const encima = await p.evaluate((a) => {
+      const l = document.querySelector(`[data-tira-indice="${a - 1}"]`);
+      const clip = l?.parentElement?.parentElement?.getBoundingClientRect();
+      const b = l?.getBoundingClientRect();
+      return l ? { slug: l.getAttribute("data-tira-lamina"), asoma: b.bottom > clip.top + 1 && b.top < clip.bottom } : null;
+    }, e.activo);
+    const cuarta = slugs[4 - 1];
+    log(`  CA10 circular desde ${a0}:${s0} · ${vistos.join(" ")} · encima de ${e.slug}: ${encima?.slug} (asoma ${encima?.asoma}; la cuarta es ${cuarta})`);
+    const e10 = [];
+    if (vistos[3] !== `${a0 + 4}:${s0}`) e10.push(`4 arriba: ${vistos[3]} (esperado ${a0 + 4}:${s0})`);
+    if (e.activo !== a0 || e.slug !== s0) e10.push(`4 abajo: ${e.activo}:${e.slug} (esperado ${a0}:${s0})`);
+    if (!encima || encima.slug !== cuarta || !encima.asoma) e10.push(`encima de ${s0}: ${encima?.slug} asoma ${encima?.asoma} (esperado ${cuarta})`);
+    addInv("/albums", "carrusel-movil · CA10 circular, 4 pasos vuelven al de partida", !e10.length, e10.join("; "));
+  }
+  await ctx.close();
+
+  // CA9 con reduced motion: fundido de 200 ms, sin escala.
+  {
+    const r = await abrir(browser, CTX, BASE, { reducedMotion: "reduce" });
+    await grabar(r.p);
+    const t0 = await r.p.evaluate(() => { const t = performance.now(); window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown" })); return t; });
+    await r.p.waitForTimeout(ESPERA_REPOSO);
+    const reg = await parar(r.p);
+    const e1 = await estado(r.p);
+    await r.ctx.close();
+    const alto = ABIERTA * u;
+    const fundido = (k) => {
+      const i = reg.findIndex((x) => x.t >= t0 && x[k] != null && x[k] < 0.999);
+      if (i < 0) return null;
+      const j = reg.findIndex((x, n) => n > i && x[k] >= 0.999);
+      // Del primer frame ya en fundido (el del cambio, donde empieza la
+      // animacion) al primero de nuevo opaco.
+      return j < 0 ? Infinity : reg[j].t - reg[i].t;
+    };
+    const fl = fundido("op"), fi = fundido("opInfo");
+    const tras = reg.filter((x) => x.t >= t0 && e1 && x.activo === e1.activo);
+    const escala = tras.filter((x) => Math.abs(x.h - alto) > 1).length;
+    log(`  CA9 reduced: ${e0.activo} -> ${e1?.activo} · fundido lamina ${r1(fl)} ms, bloque ${r1(fi)} ms · frames con la abierta a otro alto ${escala} de ${tras.length}`);
+    const e9 = [];
+    if (!e1 || e1.activo !== e0.activo + 1) e9.push(`no cambio (${e0.activo} -> ${e1?.activo})`);
+    for (const [n, v] of [["lamina", fl], ["bloque", fi]]) if (!(v >= FUNDIDO[0] && v <= FUNDIDO[1])) e9.push(`fundido ${n} ${r1(v)} ms (${FUNDIDO.join("–")})`);
+    if (escala) e9.push(`${escala} frames con escala`);
+    addInv("/albums", "carrusel-movil · CA9 reduced motion: fundido de 200 ms sin escala", !e9.length, e9.join("; "));
+  }
+}
+
+// Laminas cuyo tamaño de layout cambia durante el registro.
+function layoutCambia(reg) {
+  const porSlug = new Map();
+  for (const r of reg) for (const s of r.lay) {
+    const [slug, wh] = s.split(":");
+    if (!porSlug.has(slug)) porSlug.set(slug, new Set());
+    porSlug.get(slug).add(wh);
+  }
+  return [...porSlug].filter(([, v]) => v.size > 1).map(([k, v]) => `${k} ${[...v].join("/")}`);
 }

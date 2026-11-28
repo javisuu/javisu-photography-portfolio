@@ -23,6 +23,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Album, Photo } from "@/data/photos";
 import { MOVIL_H_QUERY } from "@/lib/movil";
@@ -70,6 +71,19 @@ const DESKTOP_STEP = 142;
 const DRIFT_TARGET_PX_AT_MAX_DISTANCE = 14; // desktop px, scaled like the rest
 const DRIFT_MAX_DISTANCE = 3;
 const OPEN_EPSILON_PX = 0.5;
+// Input. The wheel's is desktop's (AlbumsCarousel.tsx), scaled by k in the
+// loop like every other desktop px. The drag's is not: desktop's 0.7 moves
+// the strip ~8x as far as the pointer (0.7 * FRICTION / (1 - FRICTION)),
+// which on a phone spins a dozen albums per swipe. This gain makes the
+// velocity, at a steady drag, equal the finger's speed, so the strip follows
+// the finger 1:1 while it's down; release keeps that velocity as momentum,
+// with desktop's friction, commit and snap (T2, tuned with Javi if needed).
+const WHEEL_SENSITIVITY = 0.045;
+const DRAG_SENSITIVITY = (1 - FRICTION) / FRICTION;
+const CLICK_DRAG_TOLERANCE_PX = 5;
+// Reduced motion (plan, n_aa): no spring; the new open slide and the info
+// block fade in over this.
+const REDUCED_FADE_MS = 200;
 
 type Geo = {
   // px per u
@@ -235,6 +249,7 @@ const Lamina = memo(function Lamina({
         else frameRefs.current.delete(absIndex);
       }}
       data-tira-lamina={album.slug}
+      data-tira-indice={absIndex}
       data-tira-abierta={isActive ? "" : undefined}
       className="absolute isolate block select-none overflow-hidden"
       style={{
@@ -295,7 +310,17 @@ const Lamina = memo(function Lamina({
         />
       </div>
       {isActive && (
-        <Link href={`/album/${album.slug}`} className="absolute inset-0 block select-none" draggable={false} />
+        // A pointer tap navigates from the strip's onPointerUp (the strip
+        // captures the pointer, as on desktop); the link's own click only
+        // serves the keyboard (detail 0).
+        <Link
+          href={`/album/${album.slug}`}
+          className="absolute inset-0 block select-none"
+          draggable={false}
+          onClick={(e) => {
+            if (e.detail !== 0) e.preventDefault();
+          }}
+        />
       )}
     </div>
   );
@@ -320,11 +345,21 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
   const activeIdxRef = useRef(activeIdx);
   const travelDirRef = useRef(1);
   const lastFrameTimeRef = useRef<number | null>(null);
-  // Input since the last frame, in px of desktop velocity per reference
-  // frame before scaling (T2 wires the gestures).
+  // Wheel input since the last frame, in desktop px of velocity (scaled by
+  // k in the loop).
   const pendingInputRef = useRef(0);
   const pendingKeyStepsRef = useRef(0);
   const isDraggingRef = useRef(false);
+  // Set when a finger lifts: the strip then snaps to an album once it's slow
+  // (CA8: it rests centred after every touch, not wherever friction stops it).
+  const releasedRef = useRef(false);
+  const dragStartYRef = useRef(0);
+  const dragCurrentYRef = useRef(0);
+  const dragLastYRef = useRef(0);
+  const dragDistanceRef = useRef(0);
+  const pendingNavHrefRef = useRef<string | null>(null);
+  const reducedRef = useRef(false);
+  const router = useRouter();
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   const zoneRef = useRef<HTMLDivElement | null>(null);
@@ -400,9 +435,16 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
 
       // 1. Velocity.
       const frames = dt / REFERENCE_FRAME_MS;
-      let input = pendingInputRef.current;
+      let input = pendingInputRef.current * k;
       pendingInputRef.current = 0;
-      const dragInput = isDraggingRef.current ? input : 0;
+      let dragInput = 0;
+      if (isDraggingRef.current) {
+        // Dragging up (negative dy) goes forward, to the album below.
+        dragInput = -(dragCurrentYRef.current - dragLastYRef.current) * DRAG_SENSITIVITY;
+        input += dragInput;
+        dragLastYRef.current = dragCurrentYRef.current;
+      }
+      const reduced = reducedRef.current;
       const keySteps = pendingKeyStepsRef.current;
       pendingKeyStepsRef.current = 0;
       if (keySteps !== 0) {
@@ -446,13 +488,28 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
           snapFreeMinRef.current = snapFreeRef.current;
           wasFastRef.current = false;
         }
+        // After a touch, a slow strip also snaps, by the same rule: to the
+        // album friction would stop nearest, at most one step on.
+        if (snapIdxRef.current !== null) releasedRef.current = false;
+        else if (releasedRef.current && !isDraggingRef.current && !isFastRef.current) {
+          const dir = Math.sign(velocityRef.current) || Math.sign(offsetPxRef.current) || travelDirRef.current;
+          const stopPx = offsetPxRef.current + (velocityRef.current * FRICTION) / (1 - FRICTION);
+          const steps = clamp(Math.round((stopPx * dir) / step), 0, 1);
+          snapIdxRef.current = activeIdxRef.current + dir * steps;
+          snapDirRef.current = dir;
+          snapVelocityRef.current = (velocityRef.current * 1000) / REFERENCE_FRAME_MS;
+          snapFreeRef.current = Math.max(0, velocityRef.current * dir);
+          snapFreeMinRef.current = snapFreeRef.current;
+          releasedRef.current = false;
+        }
       }
 
       // 2. Position.
       if (snapIdxRef.current !== null) {
         const snapTarget = (snapIdxRef.current - activeIdxRef.current) * step;
         let [offset, snapVelocity] = springStep(offsetPxRef.current, snapVelocityRef.current, snapTarget, dt);
-        if (Math.abs(offset - snapTarget) < SNAP_SETTLE_PX && Math.abs(snapVelocity) < 0.1) {
+        // Reduced motion: no spring, the strip lands at once.
+        if (reduced || (Math.abs(offset - snapTarget) < SNAP_SETTLE_PX && Math.abs(snapVelocity) < 0.1)) {
           offset = snapTarget;
           snapVelocity = 0;
         }
@@ -484,6 +541,11 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
         setDirectionSnapshot(travelDirRef.current);
         imageAnchorDirRef.current.set(prevActiveIdx, travelDirRef.current);
         imageAnchorDirRef.current.set(activeIdxRef.current, travelDirRef.current);
+        if (reduced) {
+          const fade = { duration: REDUCED_FADE_MS, easing: "linear" };
+          frameRefs.current.get(activeIdxRef.current)?.animate({ opacity: [0, 1] }, fade);
+          infoRef.current?.animate({ opacity: [0, 1] }, fade);
+        }
       }
 
       // 4. Openness targets. Every slide has the same extra height when
@@ -492,9 +554,10 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
       const frameLo = activeIdxRef.current - spsNow;
       const frameHi = activeIdxRef.current + spsNow;
       const speedNow = Math.abs(velocityRef.current);
-      const trailSpeed = clamp((speedNow - slowSpeed) / (TRAIL_FULL_SPEED * k - slowSpeed), 0, 1);
+      // Reduced motion: no trail and no speed-driven fold.
+      const trailSpeed = reduced ? 0 : clamp((speedNow - slowSpeed) / (TRAIL_FULL_SPEED * k - slowSpeed), 0, 1);
       const openFade = clamp((FAST_OPENNESS_SPEED * k - speedNow) / (FAST_OPENNESS_SPEED * k - slowSpeed), 0, 1);
-      const activeTarget = FAST_OPENNESS + (1 - FAST_OPENNESS) * openFade;
+      const activeTarget = reduced ? 1 : FAST_OPENNESS + (1 - FAST_OPENNESS) * openFade;
       for (let absIndex = frameLo; absIndex <= frameHi; absIndex++) {
         let target = absIndex === activeIdxRef.current ? activeTarget : 0;
         const behind = (activeIdxRef.current - absIndex) * travelDirRef.current;
@@ -505,7 +568,8 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
         const current = opennessRef.current.get(absIndex) ?? 0;
         const currentVelocity = opennessVelocityRef.current.get(absIndex) ?? 0;
         if (current !== target || currentVelocity !== 0) {
-          let [next, nextVelocity] = springStep(current, currentVelocity, target, dt);
+          // Reduced motion: the openness jumps (no spring).
+          let [next, nextVelocity] = reduced ? [target, 0] : springStep(current, currentVelocity, target, dt);
           if (next < 0 || next > 1) {
             next = clamp(next, 0, 1);
             nextVelocity = 0;
@@ -591,6 +655,59 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    reducedRef.current = mq.matches;
+    const onChange = () => {
+      reducedRef.current = mq.matches;
+    };
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  // Wheel, in y (deltaY only): a real { passive: false } listener, as on
+  // desktop, so nothing scrolls under it.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    function onWheel(e: WheelEvent) {
+      e.preventDefault();
+      pendingInputRef.current += e.deltaY * WHEEL_SENSITIVITY;
+    }
+    root.addEventListener("wheel", onWheel, { passive: false });
+    return () => root.removeEventListener("wheel", onWheel);
+  }, []);
+
+  // Drag in y, as desktop's in x (AlbumsCarousel.tsx onPointerDown/Up): the
+  // finger feeds velocity, releasing keeps it as momentum, and a press that
+  // stays under the tolerance on the open slide is a tap on its link.
+  function onPointerDown(e: React.PointerEvent) {
+    dragStartYRef.current = e.clientY;
+    dragCurrentYRef.current = e.clientY;
+    dragLastYRef.current = e.clientY;
+    dragDistanceRef.current = 0;
+    isDraggingRef.current = true;
+    releasedRef.current = false;
+    pendingNavHrefRef.current = (e.target as HTMLElement).closest("a")?.getAttribute("href") ?? null;
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+
+  function onPointerMove(e: React.PointerEvent) {
+    if (!isDraggingRef.current) return;
+    dragCurrentYRef.current = e.clientY;
+    dragDistanceRef.current = Math.max(dragDistanceRef.current, Math.abs(e.clientY - dragStartYRef.current));
+  }
+
+  function onPointerUp() {
+    if (!isDraggingRef.current) return;
+    isDraggingRef.current = false;
+    releasedRef.current = true;
+    if (pendingNavHrefRef.current && dragDistanceRef.current <= CLICK_DRAG_TOLERANCE_PX) {
+      router.push(pendingNavHrefRef.current);
+    }
+    pendingNavHrefRef.current = null;
+  }
+
   // A read-only probe for the diagnostic (scripts/lib/carruselMovil.mjs),
   // like window.__atlas (spec 016).
   useEffect(() => {
@@ -622,7 +739,16 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
 
   return (
     <div ref={rootRef} data-tira="" className="relative flex h-full w-full flex-col overflow-hidden">
-      <div ref={zoneRef} className="relative min-h-0 flex-1" style={{ marginTop: zoneTop }}>
+      {/* touch-action: none, since the page has no native scroll (CA7). */}
+      <div
+        ref={zoneRef}
+        className="relative min-h-0 flex-1"
+        style={{ marginTop: zoneTop, touchAction: "none" }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+      >
         <div className="absolute inset-x-0 overflow-hidden" style={{ top: clipInset, bottom: clipInset }}>
           <div
             ref={rowRef}

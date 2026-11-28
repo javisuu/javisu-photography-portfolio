@@ -706,19 +706,25 @@ if (deviceMode && !only) {
         log(`  ${route} deslizar hacia arriba${label}: scrollY ${before} -> ${after}`);
         addInv(route, `scroll tactil${label}`, before !== null && after !== null && after > before, `scrollY ${before} -> ${after}`);
       }
-      // carrusel: el contador "NN — NN" del album abierto
+      // carrusel: el contador "NN — NN" del album abierto. En movil (spec
+      // 024) la tira vertical: se desliza hacia arriba y se lee el indice
+      // absoluto de window.__tira (con 4 albumes circulares, varios pasos
+      // podrian volver al mismo numero).
       {
         const { ctx, p, cdp } = await open("/albums");
+        const tira = await p.evaluate(() => !!window.__tira).catch(() => false);
         const counter = () => p.evaluate(() => {
+          if (window.__tira) return String(window.__tira.estado.activo);
           const el = [...document.querySelectorAll(".tabular-nums")].find((e) => /^\d\d\s*\d\d$/.test(e.textContent.trim()));
           return el ? el.querySelector("span")?.textContent ?? null : null;
         }).catch(() => null);
         const before = await counter();
-        await touchSwipe(cdp, { x: vw * 0.8, y: vh / 2 }, { x: vw * 0.2, y: vh / 2 });
+        if (tira) await touchSwipe(cdp, { x: vw / 2, y: vh * 0.6 }, { x: vw / 2, y: vh * 0.3 });
+        else await touchSwipe(cdp, { x: vw * 0.8, y: vh / 2 }, { x: vw * 0.2, y: vh / 2 });
         await p.waitForTimeout(GESTURE_SETTLE_MS);
         const after = await counter();
         await ctx.close();
-        log(`  /albums deslizar a la izquierda${label}: album abierto ${before} -> ${after}`);
+        log(`  /albums deslizar ${tira ? "hacia arriba (tira)" : "a la izquierda"}${label}: album abierto ${before} -> ${after}`);
         addInv("/albums", `deslizar cambia de album${label}`, before !== null && after !== null && after !== before, `${before} -> ${after}`);
       }
       // atlas: arrastre (lambda0) y pellizco (R)

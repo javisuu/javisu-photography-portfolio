@@ -27,12 +27,24 @@ Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores, con su co
     - **`iphone-h`:** CA7 ok; CA5 y CA6 esperan a T5. Mismo fallo de deslizar.
     - **`ipad-h`:** CA4 ok (carrusel de escritorio). Sus 10 fallos, los mismos de T0.
     - Capturas para Javi en `024-t1/` del scratchpad.
-- [ ] **T2** · Gestos y fisica vertical
+- [x] **T2** · Gestos y fisica vertical
   - Fichero(s): `TiraAlbumesMovil.tsx`, `carruselMovil.mjs` (CA8, CA9, CA10), `diagnostico.mjs` («deslizar cambia de album» en vertical)
   - Comprobacion:
     - CA8, CA9 y CA10 en los cinco perfiles;
     - reduced motion con fundido de 200 ms;
     - ajuste de las constantes con Javi en el iPhone, si hace falta.
+  - **Medido el 2026-11-28**, con build y sin `npm run dev`. Salidas en el scratchpad: `2026-11-28_024-t2-<perfil>.txt`, y `2026-11-28_024-t2-{ipad-mini,ipad,iphone}-ca9.txt` tras corregir CA9 (abajo).
+    - **Dos cambios frente a la fisica de escritorio**, para que Javi los juzgue en el iPhone:
+      - **Ganancia del arrastre:** la de escritorio (0,7) mueve la tira ~8 veces lo que el puntero; en el movil un deslizamiento normal pasaria una docena de albumes. Pasa a `(1 - FRICTION) / FRICTION`: con el dedo puesto, la tira lo sigue 1:1. Al soltar, la misma inercia, friccion, cambio a medio paso y encaje de escritorio.
+      - **Al soltar, siempre encaja:** en escritorio un scroll lento se queda donde lo deja la friccion. CA8 pide que la tira se asiente centrada, asi que al levantar el dedo, ya lenta, encaja en el album mas cercano a donde pararia (un paso como mucho), con el mismo muelle.
+    - **Escritorio:** 561/562. El unico fallo es el de siempre, `transicion reduced` america a 408 ms. Las 6 capturas, iguales a T0. CA2 a 0 px contra la geometria de T0.
+    - **CA8**, en los cinco perfiles moviles: el cambio llega a medio paso, por ejemplo a 31,2 px con un medio paso de 31 en el `iphone`. La lamina nueva esta entonces a 133 px del centro. Se asienta centrada a 250–330 ms de soltar. Un deslizamiento rapido encadena 2 y encaja.
+    - **CA9:** el layout de las laminas no cambia nunca. Con reduced motion, un fundido de 200 ms en la lamina y en el bloque, sin escala.
+      - El despliegue con `ArrowDown` daba 574 y 581 ms en los iPad. El muelle es el mismo, pero la tolerancia de 0,5 px fijos le pide mas tiempo cuanto mayor es la pantalla (u = 2,1).
+      - Con la tolerancia en u (0,5u), como el resto de la tira, da 529 (`ipad-mini`), 527 (`ipad`) y 524 ms (`iphone`).
+    - **CA10:** circular, 4 pasos arriba y 4 abajo vuelven a America. Encima de America asoma NY.
+    - **«Deslizar cambia de album»** (`diagnostico.mjs`): en vertical sobre la tira, con el indice absoluto de `window.__tira` (con 4 albumes circulares, varios pasos podrian volver al mismo numero). Ok en los cinco perfiles moviles, tambien con reduced motion, M8 en el `ipad` vertical incluido. `ipad-h`, con el carrusel de escritorio, sigue con sus 10 fallos de T0.
+    - **Pendiente:** la sensacion del gesto, en el iPhone de Javi.
 - [ ] **T3** · Transicion de ida en movil
   - Fichero(s): `flight.ts`, `store.ts` si hace falta, `TiraAlbumesMovil.tsx`, `carruselMovil.mjs` (CA11), `albumMovil.mjs` (CA9 de la 023)
   - Comprobacion: CA11, y CA9 de `album-movil`, en los cinco perfiles; CA3 en escritorio.
