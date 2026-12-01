@@ -1,6 +1,6 @@
 # Spec 024 · Carrusel de albumes tactil (Albumes A, tira vertical)
 
-- **Estado:** Aprobada (Javi, 2026-11-28: «aprove, ok albums carousel»)
+- **Estado:** Aprobada (Javi, 2026-11-28: «aprove, ok albums carousel»). Enmienda 1 (Javi, 2026-12-01): bandas del mismo ancho
 - **Fecha:** 2026-11-28
 - **Requiere decision de Javi:** Si (motivo: el carrusel esta dado por cerrado, y en movil deja de ser circular o pasa a hacer scroll nativo; ver "Choca con el spec").
   - **Tocar `src/motion/AlbumsCarousel.tsx`:** pedido el 2026-11-01 (`docs/ESTADO.md`, "Esperando a"). Javi eligio esta spec el 2026-11-28 («carrusel-tactil») despues de que se le dijera que la necesitaba; se toma como el permiso. Que lo confirme al aprobar.
@@ -130,9 +130,25 @@ Choca con descripciones de `docs/design-spec-v2.md` §2, que en movil dejan de s
 5. **Bloque de informacion:** fijo bajo la tira, como en el frame (elegido entre tres bocetos).
 6. **Transicion:** las bandas salen todas hacia abajo, como en escritorio.
 7. **M8 en el iPad en horizontal:** va a la spec del harness.
-8. **Bandas de las portadas verticales** (preguntado al escribir el plan): «Narrower bands». Miden 201u de ancho, centradas, para que la foto no cambie de tamaño al desplegarse, igual que en escritorio. La tira tiene dos anchos de banda.
+8. **Bandas de las portadas verticales** (preguntado al escribir el plan): «Narrower bands». **Sustituida por la enmienda 1.** Miden 201u de ancho, centradas, para que la foto no cambie de tamaño al desplegarse, igual que en escritorio. La tira tiene dos anchos de banda.
 
 ## Preguntas abiertas
 
 - **Permiso para tocar `src/motion/AlbumsCarousel.tsx`:** confirmado al aprobar («ok albums carousel»).
 - **Medidas del telefono en horizontal:** pendientes de captura (respuesta 3).
+
+## Enmienda 1 · Bandas del mismo ancho (Javi, 2026-12-01)
+
+> «creo que las silvers deberían tener todas la misma anchura y en el caso de las fotos verticales hacer una ligera animación para comprender la transición en la que pierden anchura»
+
+Sustituye la respuesta 8 y la frase de CA5 sobre el ancho de las bandas.
+
+- **Todas las bandas tienen el mismo ancho:** el de la portada mas ancha abierta, la apaisada (357,3u en el `iphone`, con su margen de 16u), y nunca mas que el viewport menos 16u a cada lado. La tira tiene un solo ancho de banda.
+- **Una portada vertical en banda** muestra su foto escalada sin deformar hasta ese ancho; la banda es una ventana de 56u sobre ella, con el mismo anclaje y la misma deriva que las demas. Las bandas recortan, como ya permitia el spec («carousel slivers are the only exception»).
+- **Al abrirse, la vertical pierde ancho poco a poco**, de la banda a su ancho natural (201u), con el mismo muelle que el alto: el ancho visible sigue a la apertura. Al cerrarse, lo recupera. La foto abierta no cambia: 268u × 201u, entera.
+- **Las apaisadas no cambian:** su ancho abierto es el de la banda.
+- **Solo transform** (CA9 sigue igual): la lamina se maqueta a su tamaño abierto y se muestra con `scale(ancho visible / ancho, alto / 268u)`; la contraescala de su hijo deshace solo el aplastamiento vertical y conserva la escala uniforme de la foto.
+
+**CA5, en su lugar:** bandas de 56u de alto y del ancho de banda, centradas, con la `<img>` a la escala `ancho de banda / ancho natural` (1 en las apaisadas, ± 0,5 px). La abierta, como estaba.
+
+**Comprobacion nueva** (`carrusel-movil`): al abrir una vertical, su ancho pasa de la banda al natural en al menos 10 frames intermedios, sin volver a crecer y sin un salto de mas de un cuarto del recorrido entre dos frames. Medido en el `iphone` (dev): Norte de 357,3 a 201 px en 23 frames, paso mayor 17,6 px.

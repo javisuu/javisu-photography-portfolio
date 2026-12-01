@@ -170,11 +170,28 @@ function driftPxFor(absIndex: number, activeIdx: number, frameHeight: number, u:
 // child carries the inverse, pinned to one edge, so the image paints at its
 // real size, clipped to `height`. Forward (up the strip, the next album
 // arriving from below) pins the bottom edge, backward the top.
-function frameTransformFor(x: number, y: number, height: number, openH: number) {
-  return `translate(${x}px, ${y}px) scaleY(${height / openH})`;
+//
+// Amendment 1 (Javi, 2026-12-01): every band is as wide as the widest cover
+// open (bandW, the landscape ones), so a portrait cover's band shows its
+// photo scaled up to that width, and the frame narrows to the photo's own
+// width as it opens, on the same spring as the height: its visible width
+// follows its openness. The photo keeps its ratio at every frame (a uniform
+// scale s = visible width / laid-out width); the counter-scale undoes only
+// the frame's vertical squash, keeping s. Landscape covers have s = 1, so
+// for them nothing changes.
+function bandWidthFor(albums: AlbumWithCover[], u: number, vw: number) {
+  const widest = Math.max(...albums.map((a) => naturalWidth(a.cover, u)));
+  return Math.min(widest, vw - 2 * SIDE_U * u);
 }
-function counterScaleFor(height: number, openH: number) {
-  return `scaleY(${openH / height})`;
+function visibleWidthFor(width: number, bandW: number, height: number, u: number) {
+  const openness = clamp((height - BAND_U * u) / ((OPEN_U - BAND_U) * u), 0, 1);
+  return bandW + (width - bandW) * openness;
+}
+function frameTransformFor(cx: number, y: number, width: number, visW: number, height: number, openH: number) {
+  return `translate(${cx - visW / 2}px, ${y}px) scale(${visW / width}, ${height / openH})`;
+}
+function counterScaleFor(width: number, visW: number, height: number, openH: number) {
+  return `scaleY(${((visW / width) * openH) / height})`;
 }
 function pinnedOriginFor(travelDir: number) {
   return travelDir > 0 ? "0 100%" : "0 0";
@@ -204,6 +221,7 @@ type SlideProps = {
   priority: boolean;
   u: number;
   vw: number;
+  bandW: number;
   // First-paint geometry only; from then on the physics loop owns it.
   initial: { height: number; y: number; dir: number; drift: number; onScreen: boolean };
   frameRefs: React.RefObject<Map<number, HTMLDivElement>>;
@@ -220,7 +238,8 @@ function sameSlide(a: SlideProps, b: SlideProps) {
     a.isActive === b.isActive &&
     a.priority === b.priority &&
     a.u === b.u &&
-    a.vw === b.vw
+    a.vw === b.vw &&
+    a.bandW === b.bandW
   );
 }
 
@@ -231,6 +250,7 @@ const Lamina = memo(function Lamina({
   priority,
   u,
   vw,
+  bandW,
   initial: initialProp,
   frameRefs,
   counterRefs,
@@ -241,6 +261,7 @@ const Lamina = memo(function Lamina({
   const [initial] = useState(initialProp);
   const openH = OPEN_U * u;
   const width = naturalWidth(album.cover, u);
+  const visW = visibleWidthFor(width, bandW, initial.height, u);
   return (
     <div
       ref={(el) => {
@@ -259,7 +280,7 @@ const Lamina = memo(function Lamina({
         height: openH,
         maxWidth: "none",
         transformOrigin: "0 0",
-        transform: frameTransformFor((vw - width) / 2, initial.y, initial.height, openH),
+        transform: frameTransformFor(vw / 2, initial.y, width, visW, initial.height, openH),
       }}
     >
       <div
@@ -268,7 +289,7 @@ const Lamina = memo(function Lamina({
           else counterRefs.current.delete(absIndex);
         }}
         className="absolute inset-0"
-        style={{ transformOrigin: pinnedOriginFor(initial.dir), transform: counterScaleFor(initial.height, openH) }}
+        style={{ transformOrigin: pinnedOriginFor(initial.dir), transform: counterScaleFor(width, visW, initial.height, openH) }}
       >
         <Image
           ref={(el) => {
@@ -289,7 +310,7 @@ const Lamina = memo(function Lamina({
             objectFit: "cover",
             transform: driftTransformFor(initial.drift),
           }}
-          sizes={`${Math.ceil(width)}px`}
+          sizes={`${Math.ceil(Math.max(width, bandW))}px`}
           draggable={false}
           priority={priority}
           loading={priority ? undefined : initial.onScreen ? "eager" : "lazy"}
@@ -606,6 +627,7 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
         rowRef.current.style.transform = rowTransform;
         rowTransformRef.current = rowTransform;
       }
+      const bandW = bandWidthFor(albums, u, vw);
       const frame = computeFrame(activeIdxRef.current, opennessRef.current, frameLo, frameHi, zoneH, u);
       frame.forEach(({ height, y }, absIndex) => {
         let written = writtenRef.current.get(absIndex);
@@ -615,10 +637,11 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
         }
         const width = naturalWidth(albums[mod(absIndex, albums.length)].cover, u);
         const frameEl = frameRefs.current.get(absIndex);
-        if (frameEl) writeIfChanged(frameEl, "transform", frameTransformFor((vw - width) / 2, y, height, openH), written);
+        const visW = visibleWidthFor(width, bandW, height, u);
+        if (frameEl) writeIfChanged(frameEl, "transform", frameTransformFor(vw / 2, y, width, visW, height, openH), written);
         const counterEl = counterRefs.current.get(absIndex);
         if (counterEl) {
-          writeIfChanged(counterEl, "transform", counterScaleFor(height, openH), written, "counterScale");
+          writeIfChanged(counterEl, "transform", counterScaleFor(width, visW, height, openH), written, "counterScale");
           const anchorDir = imageAnchorDirRef.current.get(absIndex) ?? travelDir;
           writeIfChanged(counterEl, "transformOrigin", pinnedOriginFor(anchorDir), written, "pinnedOrigin");
         }
@@ -766,6 +789,7 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
                   isActive={absIndex === activeIdx}
                   priority={absIndex === initialActiveIndex}
                   u={u}
+                  bandW={bandWidthFor(albums, u, vw)}
                   vw={vw}
                   initial={{
                     height: init.height,

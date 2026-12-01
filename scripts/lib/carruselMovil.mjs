@@ -90,13 +90,20 @@ function ca5(m, u) {
   if (!cerca((c.t + c.b) / 2, zona)) errores.push(`${ab.slug} centro y ${r1((c.t + c.b) / 2)} (zona ${r1(zona)})`);
   const desvio = Math.abs(ab.img.w / ab.img.h - ab.ratio) / ab.ratio;
   if (desvio >= 0.01 || !cerca(ab.img.w, c.w, TOL_IMG) || !cerca(ab.img.h, c.h, TOL_IMG)) errores.push(`${ab.slug} abierta recortada (img ${r1(ab.img.w)}x${r1(ab.img.h)}, desvio ${r1(desvio * 100)} %)`);
+  // Enmienda 1 (Javi, 2026-12-01): todas las bandas tienen el ancho de la
+  // portada mas ancha abierta (las apaisadas), con la foto escalada sin
+  // deformar hasta ese ancho; abierta, cada lamina tiene el ancho natural de
+  // su portada.
+  const anchoBanda = Math.min(Math.max(...m.laminas.map(ancho)), m.vw - 2 * MARGEN * u);
   const vs = visibles(m);
   for (const l of vs) {
     const lc = l.caja;
+    const w = l.abierta ? ancho(l) : anchoBanda;
+    const s = w / ancho(l);
     if (!cerca((lc.l + lc.r) / 2, m.vw / 2)) errores.push(`${l.slug} no centrada a lo ancho (${r1(lc.l)}..${r1(lc.r)})`);
-    if (!cerca(lc.w, ancho(l))) errores.push(`${l.slug} ancho ${r1(lc.w)} (${r1(ancho(l))})`);
-    if (l.ratio > 1 && !cerca(lc.l, MARGEN * u)) errores.push(`${l.slug} margen ${r1(lc.l)} (${r1(MARGEN * u)})`);
-    if (!cerca(l.img.h, ABIERTA * u, TOL_IMG) || !cerca(l.img.w, ancho(l), TOL_IMG)) errores.push(`${l.slug} img ${r1(l.img.w)}x${r1(l.img.h)}`);
+    if (!cerca(lc.w, w)) errores.push(`${l.slug} ancho ${r1(lc.w)} (${r1(w)})`);
+    if ((!l.abierta || l.ratio > 1) && !cerca(lc.l, (m.vw - w) / 2)) errores.push(`${l.slug} margen ${r1(lc.l)} (${r1((m.vw - w) / 2)})`);
+    if (!cerca(l.img.h, ABIERTA * u * s, TOL_IMG) || !cerca(l.img.w, ancho(l) * s, TOL_IMG)) errores.push(`${l.slug} img ${r1(l.img.w)}x${r1(l.img.h)} (${r1(ancho(l) * s)}x${r1(ABIERTA * u * s)})`);
     if (l.abierta) continue;
     if (!cerca(lc.h, BANDA * u)) errores.push(`${l.slug} banda alto ${r1(lc.h)} (${r1(BANDA * u)})`);
     if (!l.panel || l.panel.color !== "rgb(17, 17, 17)" || !cerca(l.panel.opacidad, 0.9, 0.01) || !l.panel.grano) errores.push(`${l.slug} velo ${JSON.stringify(l.panel)}`);
@@ -233,7 +240,7 @@ async function grabar(p) {
         const info = document.querySelector("[data-tira-info]");
         window.__grab.push({
           t, activo: e.activo, off: e.offsetPx, encajando: e.encajando,
-          c: b ? (b.top + b.bottom) / 2 : null, h: b?.height ?? null,
+          c: b ? (b.top + b.bottom) / 2 : null, h: b?.height ?? null, w: b?.width ?? null,
           op: el ? parseFloat(getComputedStyle(el).opacity) : null,
           opInfo: info ? parseFloat(getComputedStyle(info).opacity) : null,
           lay: [...document.querySelectorAll("[data-tira-indice]")].map((l) => `${l.getAttribute("data-tira-lamina")}:${l.offsetWidth}x${l.offsetHeight}`),
@@ -345,6 +352,41 @@ async function gestos({ browser, BASE, CTX, log, addInv }) {
     if (!(despliegue >= DESPLIEGUE[0] && despliegue <= DESPLIEGUE[1])) e9.push(`despliegue ${r1(despliegue)} ms (${DESPLIEGUE.join("–")})`);
     if (lay.length) e9.push(`layout cambia: ${lay.slice(0, 3).join(", ")}`);
     addInv("/albums", "carrusel-movil · CA9 solo transform y opacity, despliegue 450–550 ms", !e9.length, e9.join("; "));
+  }
+
+  // Enmienda 1: una portada vertical pierde ancho poco a poco al abrirse,
+  // de la banda (el ancho de las apaisadas) a su ancho natural, sin saltos.
+  {
+    const ratios = new Map(m0.laminas.map((l) => [l.slug, l.ratio]));
+    const anchoBanda = Math.min(Math.max(...[...ratios.values()].map((r) => ABIERTA * u * r)), m0.vw - 2 * MARGEN * u);
+    const siguiente = () => p.evaluate(() => {
+      const a = window.__tira.estado.activo;
+      return document.querySelector(`[data-tira-indice="${a + 1}"]`)?.getAttribute("data-tira-lamina") ?? null;
+    });
+    for (let i = 0; i < 4 && !((ratios.get(await siguiente()) ?? 2) < 1); i++) {
+      await p.keyboard.press("ArrowDown");
+      await p.waitForTimeout(ESPERA_CAMBIO);
+    }
+    const slug = await siguiente();
+    const anchoAbierta = ABIERTA * u * (ratios.get(slug) ?? 0);
+    await grabar(p);
+    const t0 = await p.evaluate(() => { const t = performance.now(); window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown" })); return t; });
+    await p.waitForTimeout(ESPERA_REPOSO);
+    const reg = (await parar(p)).filter((r) => r.t >= t0 && r.w != null);
+    const tras = reg.filter((r) => r.activo === reg.at(-1)?.activo);
+    const intermedios = tras.filter((r) => r.w < anchoBanda - 1 && r.w > anchoAbierta + 1).length;
+    let salto = 0;
+    for (let i = 1; i < tras.length; i++) salto = Math.max(salto, tras[i - 1].w - tras[i].w);
+    const crece = tras.some((r, i) => i > 0 && r.w > tras[i - 1].w + 0.5);
+    const fin = tras.at(-1)?.w;
+    log(`  enmienda 1 · ${slug}: banda ${r1(anchoBanda)} -> abierta ${r1(anchoAbierta)} · ${intermedios} frames intermedios de ${tras.length} · mayor paso ${r1(salto)} px · final ${r1(fin)}`);
+    const e = [];
+    if (!(ratios.get(slug) < 1)) e.push(`no hay portada vertical (${slug})`);
+    if (intermedios < 10) e.push(`${intermedios} frames intermedios (min 10)`);
+    if (crece) e.push("el ancho vuelve a crecer");
+    if (salto > (anchoBanda - anchoAbierta) / 4) e.push(`salto de ${r1(salto)} px`);
+    if (!cerca(fin, anchoAbierta)) e.push(`final ${r1(fin)} (${r1(anchoAbierta)})`);
+    addInv("/albums", "carrusel-movil · enmienda 1: la vertical pierde ancho poco a poco al abrirse", !e.length, e.join("; "));
   }
 
   // CA10: circular. Cuatro pasos lentos arriba vuelven al de partida, y
