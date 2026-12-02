@@ -4,12 +4,23 @@
 
 Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores, con su comprobacion, y se commitea al verificarse.
 
-- [ ] **T0** · Linea base
+- [x] **T0** · Linea base
   - **Fichero(s):** ninguno.
   - **Comprobacion** (con build y sin `npm run dev`):
     - escritorio con `--capturas-guardar <scratchpad>/025-capturas-base`;
     - los cinco perfiles y `ipad --horizontal`;
     - el payload RSC de `/` y de `/album/america` con 15 y con 31 fotos en el landing, que decide entre 15 y 31 (umbral de 15 KB del plan).
+  - **Medido el 2026-12-02**, codigo de `c905b27` (el de `9cef2ba` en `src/`). Salidas en el scratchpad: `2026-12-02_025-t0-<perfil>.txt` y `2026-12-02_025-t0-escritorio-2.txt`.
+    - **Escritorio:** las 6 capturas guardadas en `025-capturas-base/`. Una segunda pasada (`--capturas-comparar`) las da iguales.
+      - **Ruido de tiempos:** las dos pasadas fallan en tiempos que no coinciden entre si: duraciones de `transicion` (CA8b, CA13 y CA11 reduced, de 437 a 1396 ms), B10 «NEXT ALBUM empieza arriba» y un frame largo en atlas (CA13 en una pasada, CA15 en la otra).
+      - En T2 de la 024 solo fallaba un fundido. El codigo de escritorio no ha cambiado desde entonces, asi que es la maquina, mas lenta hoy.
+      - **Para esta spec:** un fallo de escritorio solo cuenta si se repite en dos pasadas y no esta en esta lista.
+    - **Moviles:**
+      - `iphone-max` e `ipad-mini`: sin fallos.
+      - `iphone` e `iphone-h`: el fundido reduced de `/albums` a 233 y 283 ms (CA9 de la 024, banda 170–230), tambien por tiempos.
+      - `ipad`: CA9 de `album-movil` («next ny»).
+      - `ipad-h`: sus `goto` agotados de siempre, deslizar, E2 y CA9 dpr, como en T0 de la 024.
+    - **15 o 31:** las 31 fotos serializadas ocupan 10 576 bytes; las 15 destacadas, 5275. Son 5,3 KB de mas, por debajo del umbral de 15 KB, asi que **van las 31**, solo para movil.
 - [ ] **T1** · Navegacion: sin barra general, el icono del menu y la cruz
   - **Fichero(s):**
     - `BarraMovil.tsx`, `MenuMovil.tsx`, `PanelMovil.tsx`, `layout.tsx`;
