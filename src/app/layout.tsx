@@ -3,6 +3,7 @@ import { EB_Garamond } from "next/font/google";
 import "./globals.css";
 import LandingComposition from "@/motion/LandingComposition";
 import GLDiagPanel from "@/components/GLDiagPanel";
+import MenuMovil from "@/components/movil/MenuMovil";
 import BarraMovil from "@/components/movil/BarraMovil";
 import PanelMovil from "@/components/movil/PanelMovil";
 import AlbumTransitionLayer from "@/motion/albumTransition/AlbumTransitionLayer";
@@ -52,8 +53,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* Spec 019: the carousel→album flight. Persistent for the same
             reason as the landing: it has to outlive the route change. */}
         <AlbumTransitionLayer />
-        {/* Spec 020: mobile bottom bar, `display: none` outside `movil:`. */}
+        {/* Spec 020: mobile bottom bar, only the album bar since spec 025;
+            `display: none` outside `movil:`. */}
         <BarraMovil />
+        {/* Spec 025: the mobile menu icon, top right on every route. */}
+        <MenuMovil />
         {/* Spec 020: the panel SUQUIA opens on mobile; above the bar and
             the transition layer (z-[60]). */}
         <PanelMovil />

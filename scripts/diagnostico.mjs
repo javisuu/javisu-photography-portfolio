@@ -2111,10 +2111,16 @@ if (!only) {
       await p.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
       // El primer enlace visible a una ruta: el landing oculto tiene los suyos.
       const visibleLink = async (href) => (await p.evaluateHandle((href) => [...document.querySelectorAll(`a[href="${href}"]`)]
-        .find((a) => a.offsetParent !== null && a.getBoundingClientRect().width > 0) ?? null, href).catch(() => null))?.asElement() ?? null;
+        .find((a) => a.offsetParent !== null && a.getBoundingClientRect().width > 0 && getComputedStyle(a).visibility === "visible") ?? null, href).catch(() => null))?.asElement() ?? null;
       // Desde la spec 019 el album no enlaza a /: "← ALBUMS" lleva al
       // carrusel, y de ahi el enlace a /. Las dos navegaciones son blandas.
+      // Spec 025: en movil no hay `← Suquia`; se llega a / por el menu.
       let link = await visibleLink("/");
+      if (!link && (await p.locator("[data-menu-movil]").isVisible().catch(() => false))) {
+        await p.locator("[data-menu-movil]").click().catch(() => {});
+        await p.waitForTimeout(500);
+        link = await visibleLink("/");
+      }
       if (!link) {
         const albumsLink = await visibleLink("/albums");
         if (albumsLink) {

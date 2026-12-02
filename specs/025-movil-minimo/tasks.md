@@ -21,16 +21,22 @@ Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores, con su co
       - `ipad`: CA9 de `album-movil` («next ny»).
       - `ipad-h`: sus `goto` agotados de siempre, deslizar, E2 y CA9 dpr, como en T0 de la 024.
     - **15 o 31:** las 31 fotos serializadas ocupan 10 576 bytes; las 15 destacadas, 5275. Son 5,3 KB de mas, por debajo del umbral de 15 KB, asi que **van las 31**, solo para movil.
-- [ ] **T1** · Navegacion: sin barra general, el icono del menu y la cruz
+- [x] **T1** · Navegacion: sin barra general, el icono del menu y la cruz
   - **Fichero(s):**
     - `BarraMovil.tsx`, `MenuMovil.tsx`, `PanelMovil.tsx`, `layout.tsx`;
     - las cuatro `page.tsx`;
-    - `AlbumsCarousel.tsx` (contador) y `LandingComposition.tsx` (contador);
-    - `navegacion.mjs`.
+    - `LandingComposition.tsx` (contador). El contador de `AlbumsCarousel.tsx` no se toca: en movil no se ve;
+    - `TiraAlbumesMovil.tsx` (su zona se mide desde el icono del menu, ya sin `← Suquia`);
+    - `navegacion.mjs`, `carruselMovil.mjs` y `diagnostico.mjs` (la vuelta a `/` pasa por el menu si no hay enlace visible).
   - **Comprobacion:**
     - CA3 a CA6 en los cinco perfiles;
     - CA1 y CA2 en escritorio;
     - capturas de los tres iconos en el `iphone` → Javi elige.
+  - **Medido el 2026-12-02.** Salidas en el scratchpad: `2026-12-02_025-t1-<perfil>.txt`.
+    - `iphone`, `iphone-max`, `iphone-h` e `ipad`: sin fallos, con las comprobaciones nuevas de `navegacion` (CA3 a CA6).
+    - `ipad-mini`: CA9 de la 024 por tiempos (despliegue 580 ms y fundido reduced 233 ms), la misma familia que en T0.
+    - `ipad-h`: los `goto` agotados de siempre y deslizar/CA9 dpr, como en T0. Fuera de movil, el menu da `display: none`.
+    - **Escritorio:** las 6 capturas iguales a `025-capturas-base/` (CA1). Los fallos son los de tiempos de la lista de T0 (`transicion`, B10, frames del atlas); ninguno nuevo que se repita.
 - [ ] **T2** · Composicion generada, sin numero ni `CREDITS`, una sola vuelta
   - **Fichero(s):** `landingLayoutMovil.ts`, `LandingMovil.tsx`, `LandingComposition.tsx`, `globals.css` y `landingMovil.mjs`.
   - **Comprobacion:**

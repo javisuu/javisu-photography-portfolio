@@ -55,7 +55,9 @@ async function medir(p) {
     }) : [];
     // La caja que recorta la tira: el padre de la fila.
     const fila = tira?.querySelector("[data-tira-lamina]")?.parentElement;
-    const suquia = main && [...main.querySelectorAll('a[href="/"]')].find(vis);
+    // Spec 025: sin barra abajo ni `← Suquia` en movil; la tira va del icono
+    // del menu al bloque de informacion.
+    const suquia = [...document.querySelectorAll("[data-menu-movil]")].find(vis);
     const barra = [...document.querySelectorAll("[data-barra-movil]")].find(vis);
     const de = document.documentElement;
     return {
@@ -128,7 +130,7 @@ function ca6(m) {
   for (const [nombre, x] of [["titulo", t], ["lugar", l], ["contador", c]]) {
     for (const v of trozos) if (corta(x.caja, v.caja)) errores.push(`${nombre} cruza ${v.slug}`);
     if (corta(x.caja, m.barra)) errores.push(`${nombre} cruza la barra`);
-    if (corta(x.caja, m.suquia)) errores.push(`${nombre} cruza ← Suquia`);
+    if (corta(x.caja, m.suquia)) errores.push(`${nombre} cruza el menu`);
   }
   return errores;
 }
@@ -137,10 +139,10 @@ function ca6(m) {
 function ca7(m) {
   const errores = [];
   const ab = m.laminas.find((l) => l.abierta);
-  if (!m.barra || m.barra.b > m.vvh + 0.5) errores.push(`barra ${r1(m.barra?.b)} > ${r1(m.vvh)}`);
-  if (!m.info || !m.barra || m.info.b > m.barra.t + 0.5) errores.push(`bloque ${r1(m.info?.b)} bajo la barra ${r1(m.barra?.t)}`);
+  if (m.barra) errores.push(`barra visible en /albums`);
+  if (!m.info || m.info.b > m.vvh + 0.5) errores.push(`bloque ${r1(m.info?.b)} bajo el viewport ${r1(m.vvh)}`);
   if (!ab || !m.recorte || ab.caja.t < m.recorte.t - 0.5 || ab.caja.b > m.recorte.b + 0.5) errores.push(`abierta ${r1(ab?.caja.t)}..${r1(ab?.caja.b)} fuera de la zona ${r1(m.recorte?.t)}..${r1(m.recorte?.b)}`);
-  if (m.suquia && m.recorte && m.recorte.t < m.suquia.b - 0.5) errores.push(`zona sobre ← Suquia`);
+  if (!m.suquia || (m.recorte && m.recorte.t < m.suquia.b - 0.5)) errores.push(`zona sobre el menu`);
   const s = m.scroll;
   if (s.sh !== s.ch || s.sw !== s.cw) errores.push(`scroll ${s.sh}/${s.ch} x ${s.sw}/${s.cw}`);
   return errores;

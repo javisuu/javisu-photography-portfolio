@@ -24,7 +24,7 @@ const INSTAGRAM_HREF = "#";
 
 export default function AboutPage() {
   return (
-    <main className="relative min-h-screen movil:pb-[78px] movil-h:pb-[57px]">
+    <main className="relative min-h-screen">
       <div className="absolute inset-x-0 top-0 z-20 p-6 md:p-10 movil:hidden">
         <Link
           href="/"

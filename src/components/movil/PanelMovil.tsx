@@ -2,13 +2,16 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import { CAJA_MENU } from "./MenuMovil";
 import { PANEL_ID, fijarPanel, panelAbierto, suscribirPanel } from "./panel";
 
 // Spec 020: the full-screen mobile panel (design `docs/referencias/movil`,
-// frame Nav-B, notes n_nb and n_h3). Opened from the landing by tapping
-// SUQUIA (the trigger is a sibling of the blended <h1>, in
-// LandingComposition); closed only by its Close button (answer 7) or a
-// link. Mounted once in the root layout, like BarraMovil, and
+// frame Nav-B, notes n_nb and n_h3). Opened from the menu icon on every
+// route (MenuMovil, spec 025) and, on the landing, also by tapping SUQUIA
+// (a sibling of the blended <h1>, in LandingComposition). Closed by the
+// cross at the top right, in the icon's own box (spec 025: «arriba una cruz
+// y te devuelve a la pagina en la que estabas»), or a link. SUQUIA at the
+// top left links to the landing. Mounted once in the root layout and
 // `display: none` outside the `movil:` variant.
 //
 // Motion: opacity only on the layer (240 ms in, 200 ms out) and opacity +
@@ -82,15 +85,35 @@ export default function PanelMovil() {
         abierto ? "visible opacity-100 duration-[240ms]" : "invisible pointer-events-none opacity-0 duration-200",
       ].join(" ")}
     >
-      <span className="absolute left-4 top-[62px] text-[22px] font-medium tracking-[0.14em] movil-h:left-[47px] movil-h:top-6">
+      {/* Spec 025: the way back to the landing, in the cross's row. */}
+      <Link
+        href="/"
+        tabIndex={abierto ? undefined : -1}
+        onClick={cerrar}
+        data-panel-inicio=""
+        className="absolute left-4 top-[9px] flex h-11 items-center text-[22px] font-medium tracking-[0.14em] movil-h:left-[47px] movil-h:top-[6px]"
+      >
         SUQUIA
-      </span>
+      </Link>
+
+      <button
+        type="button"
+        aria-label="Close menu"
+        onClick={cerrar}
+        tabIndex={abierto ? undefined : -1}
+        data-panel-cerrar=""
+        className={`absolute flex items-center justify-center ${CAJA_MENU}`}
+      >
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+          <path d="M1 1l14 14M15 1 1 15" fill="none" stroke="currentColor" strokeWidth="1.2" />
+        </svg>
+      </button>
 
       <nav
         aria-label="Menu"
         className={[
-          // Portrait: the four links end 30 px above the Close row, which
-          // keeps their centres in the lower half down to the iPhone 13.
+          // Portrait: the four links end 108 px above the bottom (where the
+          // Close row used to be, spec 020), centres in the lower half.
           "absolute inset-x-4 bottom-[108px] flex flex-col",
           // Phone landscape: four 64 px rows don't fit in 342 px; one row.
           "movil-h:inset-x-[47px] movil-h:bottom-[69px] movil-h:flex-row movil-h:gap-8",
@@ -116,24 +139,12 @@ export default function PanelMovil() {
           </Link>
         ))}
       </nav>
-
-      <div className="absolute inset-x-0 bottom-0 flex h-[78px] items-center justify-end px-[9px] pb-[34px] movil-h:h-[57px] movil-h:px-[39px] movil-h:pb-[21px]">
-        <button
-          type="button"
-          onClick={cerrar}
-          tabIndex={abierto ? undefined : -1}
-          data-panel-cerrar=""
-          className="flex min-h-[44px] items-center whitespace-nowrap px-[7px] text-[12px] uppercase tracking-[0.18em] text-[#111111] movil-h:px-2"
-        >
-          Close
-        </button>
-      </div>
     </div>
   );
 }
 
 function cerrar() {
   fijarPanel(false);
-  // Back to the trigger, so keyboard and screen-reader focus isn't lost.
-  document.querySelector<HTMLElement>("[data-panel-disparador]")?.focus({ preventScroll: true });
+  // Back to the menu icon, so keyboard and screen-reader focus isn't lost.
+  document.querySelector<HTMLElement>("[data-menu-movil]")?.focus({ preventScroll: true });
 }

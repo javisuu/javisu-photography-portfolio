@@ -16,7 +16,7 @@
 //   never changes size; a band is a 56u window onto it (answer 8, «narrower
 //   bands»);
 // - the open slide rests centred in the strip zone, which runs from the
-//   bottom of `← Suquia` to the top of the info block, measured in the DOM.
+//   bottom of the menu icon (spec 025) to the top of the info block, measured in the DOM.
 //
 // Only mounted on the mobile path (CarruselAlbumes.tsx), never on the server,
 // so it may read `window` from its first render.
@@ -57,7 +57,7 @@ const BAND_U = 56;
 const GAP_U = 6;
 const STEP_U = BAND_U + GAP_U;
 // Space between the clipping box of the strip and what's around it (the
-// zone's own edges): bands never touch `← Suquia` or the info block.
+// zone's own edges): bands never touch the menu icon or the info block.
 const CLIP_INSET_U = 12;
 // The info block (Javi's frame: 16 px side margins); its distance to the
 // bottom bar.
@@ -104,10 +104,10 @@ function unitFor(): number {
 function firstGeo(): Geo {
   const u = unitFor();
   // A guess for the first render, corrected before the first paint
-  // (useLayoutEffect below): 44 px of `← Suquia`, 78 px of bottom bar and
-  // about 58 px of info block.
-  const zoneTop = 44;
-  return { u, vw: window.innerWidth, zoneTop, zoneH: Math.max(0, window.innerHeight - 78 - 58 - INFO_BOTTOM_U * u - zoneTop) };
+  // (useLayoutEffect below): 53 px of the menu icon's row (spec 025, no
+  // bottom bar any more) and about 58 px of info block.
+  const zoneTop = 53;
+  return { u, vw: window.innerWidth, zoneTop, zoneH: Math.max(0, window.innerHeight - 58 - INFO_BOTTOM_U * u - zoneTop) };
 }
 
 function naturalWidth(cover: Pick<Photo, "width" | "height">, u: number) {
@@ -403,8 +403,8 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
   const initialFrame = computeFrame(activeIdx, new Map([[activeIdx, 1]]), lo, hi, geo.zoneH, geo.u);
   const activeAlbum = albums[mod(activeIdx, albums.length)];
 
-  // The strip zone, measured in the DOM: from the bottom of `← Suquia` (the
-  // page's only link to "/", spec 020 amendment 1) to the top of the info
+  // The strip zone, measured in the DOM: from the bottom of the menu icon
+  // (spec 025; `← Suquia` is hidden on mobile now) to the top of the info
   // block. Again on every resize, including the visual viewport's (Safari's
   // bars, M10).
   const measure = useCallback(() => {
@@ -412,8 +412,8 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
     const info = infoRef.current;
     if (!root || !info) return;
     const rootRect = root.getBoundingClientRect();
-    const suquia = root.closest("main")?.querySelector<HTMLElement>('a[href="/"]');
-    const zoneTop = suquia ? Math.max(0, suquia.getBoundingClientRect().bottom - rootRect.top) : 0;
+    const menu = document.querySelector<HTMLElement>("[data-menu-movil]");
+    const zoneTop = menu ? Math.max(0, menu.getBoundingClientRect().bottom - rootRect.top) : 0;
     const zoneH = Math.max(0, rootRect.height - info.offsetHeight - zoneTop);
     const next: Geo = { u: unitFor(), vw: window.innerWidth, zoneTop, zoneH };
     const prev = geoRef.current;

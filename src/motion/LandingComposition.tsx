@@ -1116,8 +1116,9 @@ export default function LandingComposition({ photos }: { photos: Photo[] }) {
         <ScrambleText text="Credits" />
       </Link>
 
-      {/* Spec 020: on mobile it rises above the bottom bar (78 / 57 px). */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-8 z-20 flex justify-end px-6 text-[12px] uppercase tracking-[0.18em] text-[#888] md:px-10 movil:bottom-[94px] movil-h:bottom-[73px] movil-h:px-[47px]">
+      {/* Spec 025: no bottom bar on mobile any more; the counter sits on the
+          home indicator's 34 px (21 px in landscape) plus 8. */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-8 z-20 flex justify-end px-6 text-[12px] uppercase tracking-[0.18em] text-[#888] md:px-10 movil:bottom-[42px] movil-h:bottom-[29px] movil-h:px-[47px]">
         <span className="tabular-nums">
           {String(focalIndex + 1).padStart(2, "0")} / {String(photos.length).padStart(2, "0")}
         </span>
