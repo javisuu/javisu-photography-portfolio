@@ -22,6 +22,7 @@ const MARGEN_H = 47;
 // Spec 025, CA7 y CA8.
 const ANCHO_MAX = 0.40;
 const VISIBLES_MIN = 8, VISIBLES_MAX = 14;
+const ALTO_MAX_H = 160; // CA13 (025): en horizontal, ninguna foto de mas de 160 px de alto
 const PASO = 0.4; // fraccion del alto del viewport por arrastre
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const r1 = (x) => (x == null ? "—" : Math.round(x * 10) / 10);
@@ -76,7 +77,7 @@ export function medirLanding() {
       const nw = img?.naturalWidth || +img?.getAttribute("width") || 0;
       const nh = img?.naturalHeight || +img?.getAttribute("height") || 0;
       const src = (img?.currentSrc || img?.src || "").split("url=").pop().split("&")[0].split("%2F").slice(-2).join("/").slice(0, 40);
-      return { k: `${el.dataset.vuelta}-${el.dataset.i}`, vuelta: +el.dataset.vuelta, i: +el.dataset.i, src, l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height, nw, nh, oculta: img ? getComputedStyle(img).visibility === "hidden" : false, numero: /\d/.test(el.textContent), wu: +el.style.getPropertyValue("--w") };
+      return { k: `${el.dataset.vuelta}-${el.dataset.i}`, vuelta: +el.dataset.vuelta, i: +el.dataset.i, src, l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height, nw, nh, oculta: img ? getComputedStyle(img).visibility === "hidden" : false, numero: /\d/.test(el.textContent), wu: +el.style.getPropertyValue("--w"), wuh: +el.style.getPropertyValue("--wh") };
     });
   const lienzos = [...(main?.querySelectorAll("canvas") ?? [])].filter((c) => getComputedStyle(c).display !== "none" && c.getBoundingClientRect().width > 0).length;
   const h1 = [...document.querySelectorAll("h1")].find((h) => getComputedStyle(h).mixBlendMode === "difference");
@@ -167,7 +168,7 @@ export async function seccionLandingMovil({ browser, BASE, CTX, log, rule, addIn
   addInv("/", "landing-movil · CA7 (025) sin numero bajo las fotos ni CREDITS", m.fotos.length > 0 && m.fotos.every((f) => !f.numero) && m.credits === 0, `fotos ${m.fotos.length}, con numero ${m.fotos.filter((f) => f.numero).length}, CREDITS ${m.credits}`);
 
   // ---- geometria por paso (CA3, CA4, CA5) y fluidez (CA14) ----
-  const malos = { ancho: new Set(), fuera: new Set(), fraccion: new Set(), escala: new Set(), visibles: new Set(), columna: new Set() };
+  const malos = { ancho: new Set(), fuera: new Set(), fraccion: new Set(), escala: new Set(), visibles: new Set(), columna: new Set(), altoH: new Set() };
   const fracciones = new Map();
   const unidad = horizontal ? (m.vw - 2 * MARGEN_H) / 100 : m.vw / 100;
   // `etiqueta`: solo en reposo y tras 1, 2 y 3 alturas se cuentan las fotos
@@ -182,7 +183,10 @@ export async function seccionLandingMovil({ browser, BASE, CTX, log, rule, addIn
       fracciones.set(f.src, f.w / m.vw);
       if (!horizontal && f.w / m.vw > ANCHO_MAX + 0.005) malos.fraccion.add(`${f.src} ${(f.w / m.vw * 100).toFixed(1)} %`);
       // La misma fraccion del ancho en cualquier perfil: la del generador.
-      if (Math.abs(f.w - f.wu * unidad) > Math.max(1, 0.01 * f.w)) malos.escala.add(`${f.src} ${r1(f.w)} frente a ${r1(f.wu * unidad)}`);
+      // T4: en horizontal, la composicion propia (--wh).
+      const wu = horizontal ? f.wuh : f.wu;
+      if (Math.abs(f.w - wu * unidad) > Math.max(1, 0.01 * f.w)) malos.escala.add(`${f.src} ${r1(f.w)} frente a ${r1(wu * unidad)}`);
+      if (horizontal && f.h > ALTO_MAX_H + 0.5) malos.altoH.add(`${f.src} ${r1(f.h)} px`);
     }
     // CA8: nunca tres fotos seguidas (en el orden de la composicion) con el mismo borde izquierdo.
     // T3: el DOM va por ranuras (vuelta mod 3), no por vueltas: se ordena.
@@ -306,6 +310,7 @@ export async function seccionLandingMovil({ browser, BASE, CTX, log, rule, addIn
   addInv("/", "landing-movil · CA3 cada foto en pantalla cabe a lo alto y a lo ancho", malos.ancho.size === 0, [...malos.ancho].slice(0, 4).join(" | "));
   addInv("/", `landing-movil · CA8 (025) ninguna foto sale por los lados${horizontal ? ` (${MARGEN_H} px)` : ""}`, malos.fuera.size === 0, `${malos.fuera.size}: ${[...malos.fuera].slice(0, 4).join(" | ")}`);
   addInv("/", `landing-movil · CA8 (025) de ${VISIBLES_MIN} a ${VISIBLES_MAX} fotos a la vez`, malos.visibles.size === 0, [...malos.visibles].slice(0, 6).join(" | "));
+  if (horizontal) addInv("/", `landing-movil · CA13 (025) en horizontal, ninguna foto de mas de ${ALTO_MAX_H} px de alto`, malos.altoH.size === 0, `${malos.altoH.size}: ${[...malos.altoH].slice(0, 4).join(" | ")}`);
   addInv("/", "landing-movil · CA8 (025) nunca tres seguidas en la misma columna", malos.columna.size === 0, [...malos.columna].slice(0, 3).join(" | "));
   if (!horizontal) addInv("/", `landing-movil · CA7 (025) ninguna foto por encima del 40 % del ancho, al menos tres tamanos${tablet ? " (tablet)" : ""}`, malos.fraccion.size === 0 && tamanos.size >= 3, `${malos.fraccion.size} anchas: ${[...malos.fraccion].slice(0, 4).join(" | ")}; tamanos ${tamanos.size}`);
   addInv("/", "landing-movil · CA7 (025) cada foto a la fraccion del ancho del generador (igual en cualquier perfil)", malos.escala.size === 0, [...malos.escala].slice(0, 4).join(" | "));

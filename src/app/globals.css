@@ -93,6 +93,8 @@ body {
   @variant movil-h {
     --u: calc((100vw - 94px) / 100);
     --x0: 47px;
+    /* Spec 025, T4: phone landscape has its own composition (--*h). */
+    height: calc(var(--alto-h) * var(--u));
   }
 }
 .landing-movil-foto {
@@ -100,6 +102,11 @@ body {
   top: calc(var(--y) * var(--u));
   width: calc(var(--w) * var(--u));
   transition: none;
+  @variant movil-h {
+    left: calc(var(--x0) + var(--xh) * var(--u));
+    top: calc(var(--yh) * var(--u));
+    width: calc(var(--wh) * var(--u));
+  }
 }
 /* Wordmark and its spec 020 tap zone share one size. Desktop: the same
    clamp the <h1> carried inline until spec 021. Mobile (canvas, Landing-A

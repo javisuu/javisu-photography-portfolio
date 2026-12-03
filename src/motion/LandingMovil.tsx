@@ -52,12 +52,15 @@ const MARGEN_PANTALLAS = 2;
 export default memo(function LandingMovil({
   fotos,
   composicion,
+  composicionH,
   exteriores,
   interiores,
   activo,
 }: {
   fotos: Photo[];
   composicion: ComposicionMovil;
+  /** Phone landscape's own composition (T4); CSS picks it under `movil-h:`. */
+  composicionH: ComposicionMovil;
   exteriores: RefObject<(HTMLDivElement | null)[]>;
   interiores: RefObject<(HTMLDivElement | null)[]>;
   /** The landing is the current route (it stays mounted, hidden, on the rest). */
@@ -65,7 +68,9 @@ export default memo(function LandingMovil({
 }) {
   const n = fotos.length;
   const { alto } = composicion;
+  const altoH = composicionH.alto;
   const fondo = Math.max(alto, ...composicion.fotos.map((f) => f.y + f.h));
+  const fondoH = Math.max(altoH, ...composicionH.fotos.map((f) => f.y + f.h));
   const raizRef = useRef<HTMLDivElement>(null);
   const [vueltas, setVueltas] = useState(VUELTAS_INICIALES);
   const [actual, setActual] = useState(0);
@@ -74,14 +79,14 @@ export default memo(function LandingMovil({
   const [revelada, setRevelada] = useState(false);
 
   useEffect(() => {
-    if (!activo || n === 0 || alto <= 0) return;
+    if (!activo || n === 0 || alto <= 0 || altoH <= 0) return;
     let pendiente = 0;
     const medir = () => {
       pendiente = 0;
       const modo = modoComposicion();
       const raiz = raizRef.current;
       if (modo === "escritorio" || !raiz) return;
-      const vuelta = alto * unidadMovilPx(modo, window.innerWidth);
+      const vuelta = (modo === "horizontal" ? altoH : alto) * unidadMovilPx(modo, window.innerWidth);
       const arriba = raiz.getBoundingClientRect().top + window.scrollY;
       const dentro = window.scrollY - arriba;
       const ahora = Math.max(0, Math.floor(dentro / vuelta));
@@ -104,7 +109,7 @@ export default memo(function LandingMovil({
       window.removeEventListener("resize", alScroll);
       if (pendiente) cancelAnimationFrame(pendiente);
     };
-  }, [activo, n, alto]);
+  }, [activo, n, alto, altoH]);
 
   const desde = Math.max(0, Math.min(actual, vueltas - 1) - 1);
   const hastaVuelta = Math.min(vueltas - 1, actual + 1);
@@ -119,6 +124,7 @@ export default memo(function LandingMovil({
       className="landing-movil relative z-10 hidden w-screen movil:block"
       style={{
         ["--alto" as string]: String(+((vueltas - 1) * alto + fondo).toFixed(2)),
+        ["--alto-h" as string]: String(+((vueltas - 1) * altoH + fondoH).toFixed(2)),
         overflowX: "clip",
         overflowY: "clip",
         overflowAnchor: "none",
@@ -127,6 +133,7 @@ export default memo(function LandingMovil({
       {montadas.map((k) =>
         fotos.map((foto, i) => {
           const c = composicion.fotos[i];
+          const ch = composicionH.fotos[i];
           const plana = k * n + i;
           return (
             <div
@@ -141,6 +148,9 @@ export default memo(function LandingMovil({
                 ["--x" as string]: String(c.x),
                 ["--y" as string]: String(+(k * alto + c.y).toFixed(2)),
                 ["--w" as string]: String(c.w),
+                ["--xh" as string]: String(ch.x),
+                ["--yh" as string]: String(+(k * altoH + ch.y).toFixed(2)),
+                ["--wh" as string]: String(ch.w),
               }}
             >
               <div
@@ -164,7 +174,7 @@ export default memo(function LandingMovil({
                   // the srcset candidate (density-corrected, rounded to whole px:
                   // 1.5 % off on a ~48 px wide portrait).
                   style={{ aspectRatio: `${foto.width} / ${foto.height}` }}
-                  sizes={sizesFotoMovil(c.w)}
+                  sizes={sizesFotoMovil(c.w, ch.w)}
                 />
               </div>
             </div>

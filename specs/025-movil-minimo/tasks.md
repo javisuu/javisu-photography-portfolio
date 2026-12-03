@@ -73,9 +73,17 @@ Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores, con su co
     - `iphone-h`: CA8 de 8 a 14 da 4–5 fotos (horizontal provisional, T4). `ipad-h`: deslizar en `/albums`, como en T0.
     - **Escritorio:** las 6 capturas iguales a `025-capturas-base/` (CA1); solo los dos CA11 de `transicion reduced` por tiempos.
     - El diagnostico graba los frames de CA11 solo durante cada arrastre: `medirLanding` corre en la pagina y, a cpu x4, sus frames contaban como del sitio.
-- [ ] **T4** · Telefono en horizontal
+- [x] **T4** · Telefono en horizontal
   - **Fichero(s):** `landingLayoutMovil.ts`, `globals.css`.
   - **Comprobacion:** CA13 en `iphone --horizontal`, y CA3 a CA5 en horizontal.
+  - **Hecho:**
+    - composicion propia en horizontal (`RANGO_MOVIL_H`: base 12–17 u, huecos 4–8 u), con el mismo orden y la misma semilla. Con la de vertical se veian 4–5 fotos: la pantalla mide ~52 u de alto. Simulado: 9–12 a la vez en iPhone 13 e iPhone Max, la mas alta de 113–127 px;
+    - cada foto lleva los dos juegos de propiedades (`--x/--y/--w` y `--xh/--yh/--wh`, y `--alto`/`--alto-h` en la capa), y `movil-h:` elige en CSS: el servidor no tiene que saber la orientacion;
+    - `sizes` con el ancho de cada composicion; el parallax, el contador y las vueltas usan la del modo activo. Tambien `LandingMovil.tsx`, `LandingComposition.tsx` y `landingMovil.mjs` (CA13 y la escala con `--wh`).
+  - **Medido el 2026-12-03.** Salidas en el scratchpad: `2026-12-03_025-t4-<perfil>.txt`; capturas en `025-t4/` (iPhone 13 e iPhone Max en horizontal, a 0, 1 y 3 alturas, sin errores).
+    - `iphone-h` e `iphone-max-h`: sin fallos. CA13 ok, de 8 a 14 a la vez ok, 40 arrastres hasta la vuelta 9.
+    - `iphone`, `iphone-max`, `ipad-mini` e `ipad`: la seccion `landing-movil` sin fallos. Fuera de ella, el CA9 reduced del carrusel de la 024 por tiempos (250–267 ms), la familia de T0.
+    - `ipad-h`: deslizar en `/albums`, como en T0. **Escritorio:** 6 capturas iguales a la base; los dos CA11 de `transicion reduced` por tiempos.
 
 ## Cierre
 

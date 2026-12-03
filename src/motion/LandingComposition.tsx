@@ -19,6 +19,8 @@ import DecipherWordmark from "./DecipherWordmark";
 import ScrambleText from "./ScrambleText";
 import { PANEL_ID, fijarPanel, panelAbierto, suscribirPanel } from "@/components/movil/panel";
 import {
+  RANGO_MOVIL_H,
+  SEMILLA_MOVIL,
   componerLandingMovil,
   modoComposicion,
   ordenMovil,
@@ -378,6 +380,11 @@ export default function LandingComposition({
   const fotosMovilOrden = useMemo(() => ordenMovil(fotosMovil), [fotosMovil]);
   const composicionMovil = useMemo(
     () => componerLandingMovil(fotosMovilOrden.map((f) => f.width / f.height)),
+    [fotosMovilOrden]
+  );
+  // T4: phone landscape's own composition (same order and seed).
+  const composicionMovilH = useMemo(
+    () => componerLandingMovil(fotosMovilOrden.map((f) => f.width / f.height), SEMILLA_MOVIL, RANGO_MOVIL_H),
     [fotosMovilOrden]
   );
   const movilExteriores = useRef<(HTMLDivElement | null)[]>([]);
@@ -787,7 +794,8 @@ export default function LandingComposition({
       // layer's top) per frame. Same result as the rect: the position at
       // rest plus the translate already written.
       if (enMovil) {
-        const fotosC = composicionMovil.fotos;
+        const comp = modo === "horizontal" ? composicionMovilH : composicionMovil;
+        const fotosC = comp.fotos;
         const nM = fotosC.length;
         const els = movilExteriores.current;
         const capa = els.find(Boolean)?.parentElement;
@@ -799,7 +807,7 @@ export default function LandingComposition({
             const f = fotosC[idx % nM];
             if (!f.depth) return;
             const previo = desplazamientoMovil.get(el) ?? 0;
-            const centro = capaTop + (Math.floor(idx / nM) * composicionMovil.alto + f.y + f.h / 2) * u + previo;
+            const centro = capaTop + (Math.floor(idx / nM) * comp.alto + f.y + f.h / 2) * u + previo;
             const t = (viewportCenter - centro) * PARALLAX_STRENGTH * f.depth;
             desplazamientoMovil.set(el, t);
             el.style.transform = `translateY(${t}px)`;
@@ -895,7 +903,7 @@ export default function LandingComposition({
     }
     frame = requestAnimationFrame(update);
     return () => cancelAnimationFrame(frame);
-  }, [active, reducedMotion, layout, composicionMovil]);
+  }, [active, reducedMotion, layout, composicionMovil, composicionMovilH]);
 
   // Counter: which photo is closest to viewport-center right now, within
   // one SEQUENCE_HEIGHT_VH cycle (so it cycles 01..14..01.. with the loop).
@@ -927,12 +935,13 @@ export default function LandingComposition({
       // T3: every lap repeats the first, so the focal point is taken within
       // one lap and the distance is measured around it (lap k's last photo
       // is next to lap k+1's first).
-      const { alto } = composicionMovil;
+      const comp = modo === "horizontal" ? composicionMovilH : composicionMovil;
+      const { alto } = comp;
       if (alto <= 0) return;
       const focal = ((((scrollPx + window.innerHeight / 2) / u) % alto) + alto) % alto;
       let mejor = 0;
       let distancia = Infinity;
-      composicionMovil.fotos.forEach((f, i) => {
+      comp.fotos.forEach((f, i) => {
         const bruta = Math.abs(f.y + f.h / 2 - focal) % alto;
         const d = Math.min(bruta, alto - bruta);
         if (d < distancia) {
@@ -967,7 +976,7 @@ export default function LandingComposition({
     // `esMovil` changes once (null -> its value after hydration); on desktop
     // that is when Lenis exists for the first time. `activoMovil` is always
     // false on desktop, so desktop re-subscribes exactly when it did before.
-  }, [lenisRef, layout, esMovil, activoMovil, composicionMovil]);
+  }, [lenisRef, layout, esMovil, activoMovil, composicionMovil, composicionMovilH]);
 
   return (
     <main style={{ display: active ? undefined : "none" }}>
@@ -1086,6 +1095,7 @@ export default function LandingComposition({
       <LandingMovil
         fotos={fotosMovilOrden}
         composicion={composicionMovil}
+        composicionH={composicionMovilH}
         exteriores={movilExteriores}
         interiores={movilInteriores}
         activo={active}

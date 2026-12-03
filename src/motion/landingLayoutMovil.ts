@@ -41,6 +41,13 @@ export type RangoMovil = { min: number; max: number; clases: number; hueco: [num
 
 export const RANGO_MOVIL: RangoMovil = { min: 20, max: 28, clases: 4, hueco: [11, 20] };
 
+/** Phone landscape (spec 025, T4): its own composition, same photo order and
+ * seed. A landscape screen is only ~52 u tall (342 px over u = 6.56 px on an
+ * iPhone 13), so portrait's sizes and gaps showed 4-5 photos at once: smaller
+ * photos (at most ~130 px tall, CA13: <= 160) and gaps of 4-8 u keep CA8's
+ * 8-14 on screen (simulated: 9-12 on iPhone 13 and iPhone Max). */
+export const RANGO_MOVIL_H: RangoMovil = { min: 12, max: 17, clases: 4, hueco: [4, 8] };
+
 export const SEMILLA_MOVIL = 25;
 
 /** Side margin, in u: photos stay whole inside the sides (CA8). */
@@ -162,11 +169,11 @@ export function componerLandingMovil(
   return { fotos, alto };
 }
 
-/** `sizes` for one photo: its width in portrait (vw) and in phone landscape
- * (the track between the 47 px margins). The last entry only matters off
- * mobile, where these photos are `display: none` and never load. */
-export function sizesFotoMovil(w: number): string {
-  return `${MOVIL_H_QUERY} calc(${w}vw - ${+(0.94 * w).toFixed(2)}px), ${w}vw`;
+/** `sizes` for one photo: its width in phone landscape (`wh` u of the track
+ * between the 47 px margins) and in portrait (`w` vw). The last entry only
+ * matters off mobile, where these photos are `display: none` and never load. */
+export function sizesFotoMovil(w: number, wh: number): string {
+  return `${MOVIL_H_QUERY} calc(${wh}vw - ${+(0.94 * wh).toFixed(2)}px), ${w}vw`;
 }
 
 export const MARGEN_H_PX = 47;
