@@ -47,7 +47,7 @@ export async function fotosVistas(p, decoder, scope) {
   const st = await p.evaluate(({ scope, minPx }) => {
     const main = [...document.querySelectorAll("main")].filter((el) => getComputedStyle(el).display !== "none")[0];
     const imgs = scope === "landing"
-      ? [...document.querySelectorAll(".landing-photo img")]
+      ? [...document.querySelectorAll(".landing-photo img, .landing-movil-foto img")]
       : [...(main?.querySelectorAll("img") ?? [])];
     const out = { scrollY: Math.round(scrollY), glHidden: 0, photos: [] };
     imgs.forEach((img, i) => {
@@ -113,7 +113,7 @@ export function perderContextos() {
 // next/image frente al ancho de la caja por min(dpr, 2).
 export function calidadLanding() {
   const out = [];
-  for (const img of document.querySelectorAll(".landing-photo img")) {
+  for (const img of document.querySelectorAll(".landing-photo img, .landing-movil-foto img")) {
     const b = img.getBoundingClientRect();
     if (!(b.right > 0 && b.left < innerWidth && b.bottom > 0 && b.top < innerHeight) || b.width < 1) continue;
     const src = img.currentSrc || "";

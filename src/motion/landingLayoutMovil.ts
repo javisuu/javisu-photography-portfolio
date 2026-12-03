@@ -1,117 +1,180 @@
-// Spec 021: the landing's mobile composition. Applied by CSS (globals.css,
-// `.landing-photo` under `movil:` / `movil-h:`) from per-photo custom
-// properties that LandingComposition writes inline next to the desktop
-// position, so the server HTML already carries it and nothing jumps on
-// hydration. Outside those media queries none of this has any effect.
+// Spec 025: the landing's mobile composition, generated instead of written
+// by hand (spec 021's table). Javi, 2026-12-02: «las fotos no mantienen un
+// orden tan preestablecido como Gregor, en principio no se recortan, su
+// separacion puede ser mayor o menor asi como su tamaño (no tan grandes como
+// lo estan ahora)». So: any number of photos, free placement, every photo
+// whole inside the sides, variable sizes and gaps, partial overlap at most.
 //
-// Composition rules (Javi's canvas, docs/referencias/movil/Landing-A-scroll
-// and Landing-horizontal; spec 021, answer 3): one pass of the 15 photos in
-// data order (the counter's order), 40-65 % of the width in portrait, about
-// five per screen, overlapping, never off the sides; photo 15 is the lowest,
-// so the panel trigger (its centre crossing the viewport centre) is the end.
+// Pure and deterministic (a fixed seed): the server and the client compute
+// the same composition, so the server HTML already carries it and nothing
+// jumps on hydration.
+//
+// Units: one `u` is 1/100 of the composition's width. CSS turns it into
+// lengths (`.landing-movil` in globals.css): 1vw in portrait, so a tablet is
+// the phone composition scaled; between the 47 px margins in phone landscape.
+//
+// The composition is one LAP of height `alto`: photo i sits at `y` within
+// the lap, and the photos are placed as if the lap repeated above and below
+// (spec 025, T3: the infinite landing stacks laps at k·alto).
 
 import { MOVIL_H_QUERY, MOVIL_QUERY } from "@/lib/movil";
 
-/** Portrait (phones and tablets): every value in vw, so a tablet is the same
- * composition scaled to its width (spec 021, answer 2). */
-export type ColocacionVertical = { x: number; y: number; w: number };
-
-/** Landscape phone: `x` is 0-100 across the free track between the 47 px
- * margins (0 = flush with the left margin, 100 = flush with the right one),
- * `y` in vh, `w` in px. The px width is what keeps every photo at 300 px tall
- * or less (CA5). */
-export type ColocacionHorizontal = { x: number; y: number; w: number };
-
-export type ColocacionMovil = {
-  v: ColocacionVertical;
-  h: ColocacionHorizontal;
-  /** Parallax depth on mobile (spec 021 plan: 0.9-1.1x the scroll). */
+export type FotoMovil = {
+  /** Left edge, in u (0-100 across the width). */
+  x: number;
+  /** Top edge within the lap, in u. */
+  y: number;
+  /** Width, in u. */
+  w: number;
+  /** Height, in u (from the photo's own ratio: never cropped). */
+  h: number;
+  /** Parallax depth (spec 021: 0.3-0.5, i.e. 0.9-1.1x the scroll). */
   depth: number;
 };
 
-export const MARGEN_H_PX = 47;
-/** Height of the number under each photo (`mt-2` + one 12 px line). */
-const ETIQUETA_PX = 26;
-const BARRA_PX = 78;
-const BARRA_H_PX = 57;
-const AIRE_PX = 24;
-/** Less air in landscape: photo 15 (220 px) + its number + the bar have to
- * fit whole in a ~340 px tall viewport. */
-const AIRE_H_PX = 10;
+export type ComposicionMovil = { fotos: FotoMovil[]; alto: number };
 
-export const LANDING_LAYOUT_MOVIL: Record<string, ColocacionMovil> = {
-  "san-miguel-street": { v: { x: 49, y: 4, w: 47 }, h: { x: 6, y: 8, w: 200 }, depth: 0.4 },
-  "bougainvillea": { v: { x: 4, y: 34, w: 54 }, h: { x: 46, y: 2, w: 160 }, depth: 0.5 },
-  "horses-dust": { v: { x: 26, y: 88, w: 64 }, h: { x: 92, y: 20, w: 210 }, depth: 0.3 },
-  "cowboy-silhouette": { v: { x: 11, y: 150, w: 40 }, h: { x: 30, y: 62, w: 200 }, depth: 0.5 },
-  "america-untitled-08": { v: { x: 55, y: 158, w: 41 }, h: { x: 76, y: 80, w: 210 }, depth: 0.35 },
-  "san-blas-island": { v: { x: 30, y: 204, w: 52 }, h: { x: 2, y: 112, w: 200 }, depth: 0.45 },
-  "basque-cliffs": { v: { x: 4, y: 252, w: 44 }, h: { x: 52, y: 128, w: 180 }, depth: 0.3 },
-  "sea-through-trees": { v: { x: 54, y: 270, w: 42 }, h: { x: 98, y: 160, w: 160 }, depth: 0.5 },
-  "waves-panorama": { v: { x: 8, y: 344, w: 64 }, h: { x: 8, y: 186, w: 300 }, depth: 0.4 },
-  "biarritz-palace": { v: { x: 44, y: 372, w: 50 }, h: { x: 60, y: 224, w: 210 }, depth: 0.3 },
-  "ny-skyline": { v: { x: 6, y: 404, w: 48 }, h: { x: 18, y: 250, w: 200 }, depth: 0.5 },
-  "ny-library": { v: { x: 52, y: 440, w: 42 }, h: { x: 92, y: 268, w: 180 }, depth: 0.35 },
-  "red-sun-boat": { v: { x: 10, y: 470, w: 40 }, h: { x: 44, y: 300, w: 170 }, depth: 0.45 },
-  "cristo-silhouette": { v: { x: 46, y: 524, w: 44 }, h: { x: 4, y: 336, w: 180 }, depth: 0.3 },
-  "eclipse-totality": { v: { x: 20, y: 596, w: 46 }, h: { x: 70, y: 362, w: 165 }, depth: 0.4 },
-};
+/** The size range: Javi chose «A» (20-28 %) from captures, 2026-12-03 (spec 025 T2). `min`/`max`
+ * are the widths in u of a 3:2 landscape photo; other ratios keep about the
+ * same area. `clases` sizes between them (CA7: at least three). */
+export type RangoMovil = { min: number; max: number; clases: number; hueco: [number, number] };
 
-/** A photo with no mobile placement (a featured photo added later) goes
- * below the last one, centred, so it is never lost off-screen. */
-export const COLOCACION_MOVIL_RESERVA: ColocacionMovil = {
-  v: { x: 27, y: 680, w: 46 },
-  h: { x: 50, y: 400, w: 180 },
-  depth: 0,
-};
+export const RANGO_MOVIL: RangoMovil = { min: 20, max: 28, clases: 4, hueco: [11, 20] };
 
-/** The inline custom properties for one photo (read by globals.css). */
-export function propiedadesMovil(c: ColocacionMovil): Record<string, string> {
-  return {
-    "--mx": String(c.v.x),
-    "--my": String(c.v.y),
-    "--mw": String(c.v.w),
-    "--hx": String(c.h.x),
-    "--hy": String(c.h.y),
-    "--hw": String(c.h.w),
+export const SEMILLA_MOVIL = 25;
+
+/** Side margin, in u: photos stay whole inside the sides (CA8). */
+const MARGEN = 4;
+/** CA7: no photo wider than 40 % of the width. */
+const ANCHO_MAX = 38;
+/** Overlap allowed: at most a third of either photo. */
+const SOLAPE_MAX = 1 / 3;
+const CANDIDATOS = 24;
+
+/** mulberry32: small, fast, good enough for a layout. */
+function aleatorio(semilla: number): () => number {
+  let a = semilla >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
 
-/** `sizes` entries for the mobile composition, placed before the desktop
- * ones. Media conditions can't carry a comma list, so each orientation is its
- * own entry; landscape first, as in the CSS. Neither matches a fine pointer,
- * so on desktop the chosen candidate doesn't change. */
-export function sizesMovil(c: ColocacionMovil): string {
-  return `${MOVIL_H_QUERY} ${c.h.w}px, (pointer: coarse) and (orientation: portrait) and (max-width: 1024px) ${c.v.w}vw`;
-}
-
-type Medida = { ratio: number; c: ColocacionMovil };
-
-/** Height of the scrolling container on mobile, one per orientation (CSS
- * `max()`): long enough that photo 15's centre reaches the viewport centre
- * (the panel trigger) AND that, at the end, it sits whole above the bar. */
-export function altosMovil(medidas: Medida[]): { vertical: string; horizontal: string } {
-  let ultV: Medida | null = null;
-  let ultH: Medida | null = null;
-  for (const m of medidas) {
-    const cv = m.c.v.y + m.c.v.w / m.ratio / 2;
-    if (!ultV || cv > ultV.c.v.y + ultV.c.v.w / ultV.ratio / 2) ultV = m;
-    if (!ultH || m.c.h.y > ultH.c.h.y) ultH = m;
+/** The order of the photos in the lap: shuffled with the seed, and never two
+ * of the same album in a row when it can be avoided. */
+export function ordenMovil<T extends { album: string }>(fotos: T[], semilla = SEMILLA_MOVIL): T[] {
+  const azar = aleatorio(semilla * 7919);
+  const resto = [...fotos];
+  for (let i = resto.length - 1; i > 0; i--) {
+    const j = Math.floor(azar() * (i + 1));
+    [resto[i], resto[j]] = [resto[j], resto[i]];
   }
-  if (!ultV || !ultH) return { vertical: "100vh", horizontal: "100vh" };
-  const hV = ultV.c.v.w / ultV.ratio; // vw
-  const hH = ultH.c.h.w / ultH.ratio; // px
-  const fmt = (n: number) => +n.toFixed(2);
-  return {
-    vertical: `max(${fmt(ultV.c.v.y + hV)}vw + ${ETIQUETA_PX + AIRE_PX + BARRA_PX}px, ${fmt(ultV.c.v.y + hV / 2)}vw + 50vh)`,
-    horizontal: `max(${ultH.c.h.y}vh + ${fmt(hH + ETIQUETA_PX + AIRE_H_PX + BARRA_H_PX)}px, ${ultH.c.h.y}vh + ${fmt(hH / 2)}px + 50vh)`,
-  };
+  const fuera: T[] = [];
+  while (resto.length) {
+    const previo = fuera[fuera.length - 1]?.album;
+    // The lap repeats: the last photo also shouldn't share the first's album.
+    const primero = resto.length === 1 ? undefined : fuera[0]?.album;
+    let k = resto.findIndex((f) => f.album !== previo && (resto.length > 1 || f.album !== primero));
+    if (k < 0) k = 0;
+    fuera.push(resto.splice(k, 1)[0]);
+  }
+  return fuera;
 }
+
+type Caja = { x: number; y: number; w: number; h: number };
+
+function solape(a: Caja, b: Caja): number {
+  const ax = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
+  const ay = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  return ax * ay;
+}
+
+/**
+ * The composition for photos with these ratios (width / height), in order.
+ * Each photo's top is the previous one's plus a variable gap; its size class
+ * and depth are drawn from the seed; its x is the best of a set of random
+ * candidates: no overlap over a third of either photo (also against the
+ * previous and next laps), the least overlap, and away from the previous
+ * photo's column.
+ */
+export function componerLandingMovil(
+  ratios: number[],
+  semilla = SEMILLA_MOVIL,
+  rango: RangoMovil = RANGO_MOVIL
+): ComposicionMovil {
+  const azar = aleatorio(semilla);
+  const n = ratios.length;
+  if (n === 0) return { fotos: [], alto: 0 };
+
+  // Sizes first, then the tops: the lap height has to be known before
+  // placing anything, so the last photos can see the next lap's first ones.
+  const paso = rango.clases > 1 ? (rango.max - rango.min) / (rango.clases - 1) : 0;
+  let clasePrevia = -1;
+  const medidas = ratios.map((r) => {
+    let clase = Math.floor(azar() * rango.clases);
+    if (clase === clasePrevia && rango.clases > 1) clase = (clase + 1 + Math.floor(azar() * (rango.clases - 1))) % rango.clases;
+    clasePrevia = clase;
+    const base = rango.min + clase * paso;
+    // Same area as a 3:2 photo of width `base`, so portraits don't tower.
+    const w = Math.min(ANCHO_MAX, base * Math.sqrt(r / 1.5));
+    return { w: +w.toFixed(2), h: +(w / r).toFixed(2) };
+  });
+  const ys: number[] = [];
+  let y = 0;
+  for (let i = 0; i < n; i++) {
+    ys.push(+y.toFixed(2));
+    y += rango.hueco[0] + azar() * (rango.hueco[1] - rango.hueco[0]);
+  }
+  const alto = +y.toFixed(2);
+
+  const fotos: FotoMovil[] = [];
+  for (let i = 0; i < n; i++) {
+    const { w, h } = medidas[i];
+    const otras: Caja[] = [];
+    for (const f of fotos) otras.push(f, { ...f, y: f.y + alto }, { ...f, y: f.y - alto });
+    const previa = fotos[i - 1];
+    const antes = fotos[i - 2];
+    let mejor: { x: number; nota: number } | null = null;
+    for (let k = 0; k < CANDIDATOS; k++) {
+      const x = MARGEN + azar() * (100 - 2 * MARGEN - w);
+      const yo = { x, y: ys[i], w, h };
+      let peor = 0;
+      let total = 0;
+      for (const o of otras) {
+        const s = solape(yo, o);
+        if (!s) continue;
+        total += s;
+        peor = Math.max(peor, s / (o.w * o.h), s / (w * h));
+      }
+      // Hard rule: never more than a third of either photo covered.
+      let nota = peor > SOLAPE_MAX ? 1000 + peor : total / (w * h);
+      // Away from the previous photo's column (CA8: never three in a row
+      // on the same left edge), and a little from the one before it.
+      if (previa) nota += Math.max(0, 1 - Math.abs(x + w / 2 - (previa.x + previa.w / 2)) / 30);
+      if (antes && Math.abs(x - antes.x) < 3) nota += 0.5;
+      if (!mejor || nota < mejor.nota) mejor = { x, nota };
+    }
+    fotos.push({ x: +mejor!.x.toFixed(2), y: ys[i], w, h, depth: +(0.3 + azar() * 0.2).toFixed(2) });
+  }
+  return { fotos, alto };
+}
+
+/** `sizes` for one photo: its width in portrait (vw) and in phone landscape
+ * (the track between the 47 px margins). The last entry only matters off
+ * mobile, where these photos are `display: none` and never load. */
+export function sizesFotoMovil(w: number): string {
+  return `${MOVIL_H_QUERY} calc(${w}vw - ${+(0.94 * w).toFixed(2)}px), ${w}vw`;
+}
+
+export const MARGEN_H_PX = 47;
 
 export type ModoComposicion = "escritorio" | "vertical" | "horizontal";
 
-/** Which composition the CSS is showing right now (live, not fixed at load:
- * the composition belongs to the media query; spec 021 plan). */
+/** Which composition the CSS is showing right now (live: the composition
+ * belongs to the media query, spec 021 plan). */
 export function modoComposicion(): ModoComposicion {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") return "escritorio";
   if (window.matchMedia(MOVIL_H_QUERY).matches) return "horizontal";
@@ -119,23 +182,7 @@ export function modoComposicion(): ModoComposicion {
   return "escritorio";
 }
 
-/** Rest geometry in px (document coordinates) of one photo in a mobile mode. */
-export function geometriaMovilPx(
-  c: ColocacionMovil,
-  ratio: number,
-  modo: "vertical" | "horizontal",
-  vw: number,
-  vh: number
-): { x: number; y: number; ancho: number; alto: number } {
-  if (modo === "vertical") {
-    const ancho = (c.v.w / 100) * vw;
-    return { x: (c.v.x / 100) * vw, y: (c.v.y / 100) * vw, ancho, alto: ancho / ratio };
-  }
-  const ancho = c.h.w;
-  return {
-    x: MARGEN_H_PX + (c.h.x / 100) * (vw - 2 * MARGEN_H_PX - ancho),
-    y: (c.h.y / 100) * vh,
-    ancho,
-    alto: ancho / ratio,
-  };
+/** One u in px, as globals.css computes it for `.landing-movil`. */
+export function unidadMovilPx(modo: "vertical" | "horizontal", vw: number): number {
+  return modo === "vertical" ? vw / 100 : (vw - 2 * MARGEN_H_PX) / 100;
 }

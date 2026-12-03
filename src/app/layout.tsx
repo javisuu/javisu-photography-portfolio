@@ -7,7 +7,7 @@ import MenuMovil from "@/components/movil/MenuMovil";
 import BarraMovil from "@/components/movil/BarraMovil";
 import PanelMovil from "@/components/movil/PanelMovil";
 import AlbumTransitionLayer from "@/motion/albumTransition/AlbumTransitionLayer";
-import { getFeaturedPhotos } from "@/data/photos";
+import { getFeaturedPhotos, photos } from "@/data/photos";
 
 const ebGaramond = EB_Garamond({
   variable: "--font-eb-garamond",
@@ -48,7 +48,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${ebGaramond.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
-        <LandingComposition photos={landingPhotos} />
+        {/* Spec 025: the mobile landing uses every photo of the archive. */}
+        <LandingComposition photos={landingPhotos} fotosMovil={photos} />
         {children}
         {/* Spec 019: the carousel→album flight. Persistent for the same
             reason as the landing: it has to outlive the route change. */}

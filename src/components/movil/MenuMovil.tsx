@@ -31,8 +31,9 @@ export default function MenuMovil() {
       onClick={() => fijarPanel(true)}
       className={`hidden movil:fixed movil:z-40 movil:flex movil:items-center movil:justify-center ${CAJA_MENU} text-[#111111]`}
     >
-      <svg width="20" height="8" viewBox="0 0 20 8" aria-hidden>
-        <path d="M0 0.6h20M0 7.4h20" fill="none" stroke="currentColor" strokeWidth="1.2" />
+      {/* Javi, 2026-12-03: «el más, con un icono más grueso y visible». */}
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden>
+        <path d="M9 0v18M0 9h18" fill="none" stroke="currentColor" strokeWidth="2" />
       </svg>
     </button>
   );

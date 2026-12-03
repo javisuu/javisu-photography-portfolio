@@ -64,7 +64,8 @@ function medirPagina() {
   const navEscritorio = links.filter((a) => !a.closest("[data-barra-movil]") && !a.closest("[data-panel-movil]") && !a.textContent.trim().startsWith("←") && /^\/(about|albums|atlas)$/.test(a.getAttribute("href") ?? "") && vis(a)).length;
   const suquia = links.filter((a) => /^←\s*Suquia$/i.test(a.textContent.trim()) && vis(a)).length;
   const credits = links.find((a) => a.getAttribute("href") === "/credits" && !a.closest("[data-barra-movil]") && !a.closest("[data-panel-movil]"));
-  const contador = [...document.querySelectorAll("span.tabular-nums")].find((s) => /^\d\d \/ \d\d$/.test(s.textContent.trim()));
+  // Spec 025: two counters (desktop / mobile), only one shown: the visible one.
+  const contador = [...document.querySelectorAll("span.tabular-nums")].find((s) => /^\d\d \/ \d\d$/.test(s.textContent.trim()) && vis(s));
   const osm = [...document.querySelectorAll("a, span")].find((n) => /OpenStreetMap/.test(n.textContent) && n.children.length === 0);
   const tour = document.querySelector("[data-atlas-tour]");
   // Spec 024: en movil, /albums es la tira vertical, con su propio bloque
@@ -322,7 +323,7 @@ export async function seccionNavegacion({ browser, BASE, CTX, log, rule, addInv,
     // CA6: toques fuera de la banda.
     const fuera = await q.evaluate(() => {
       const btn = document.querySelector("[data-panel-disparador]").getBoundingClientRect();
-      const f = [...document.querySelectorAll(".landing-photo")].map((x) => x.getBoundingClientRect())
+      const f = [...document.querySelectorAll(".landing-photo, .landing-movil-foto")].map((x) => x.getBoundingClientRect())
         .find((r) => r.width > 40 && r.top > 0 && r.bottom < innerHeight - 100 && (r.bottom < btn.top - 30 || r.top > btn.bottom + 30));
       return [
         f ? { x: f.left + f.width / 2, y: f.top + Math.min(f.height / 2, 30), q: "una foto" } : null,

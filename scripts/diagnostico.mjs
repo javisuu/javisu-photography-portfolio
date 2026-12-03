@@ -347,7 +347,7 @@ for (const route of routes) {
       r.h1Text = c.textContent.trim().slice(0, 40);
     } else r.h1Text = null;
     // landing
-    const lp = [...document.querySelectorAll(".landing-photo")];
+    const lp = [...document.querySelectorAll(".landing-photo, .landing-movil-foto")];
     r.landingPhotos = lp.length;
     r.landingHidden = lp.filter((w) => w.firstElementChild && +getComputedStyle(w.firstElementChild).opacity < 1)
                         .map((w, i) => i).length;
@@ -419,8 +419,12 @@ if (deviceMode) {
         // Proporcion natural: la del fichero si ya cargo; si no (carga
         // diferida aun sin pedir), la de los atributos width/height que
         // next/image escribe desde src/data/photos.ts.
-        const nw = img.naturalWidth || +img.getAttribute("width");
-        const nh = img.naturalHeight || +img.getAttribute("height");
+        // Spec 025: with a srcset, naturalWidth is density-corrected and
+        // rounded to whole px (a 256 px file shown at 47.8 px reads 47x85),
+        // so under 200 px it is no ratio to judge by: use the attributes.
+        const fiable = img.naturalWidth >= 200;
+        const nw = (fiable && img.naturalWidth) || +img.getAttribute("width");
+        const nh = (fiable && img.naturalHeight) || +img.getAttribute("height");
         if (!(nw > 0 && nh > 0)) continue;
         const b = img.getBoundingClientRect();
         if (b.width < 1 || b.height < 1) continue;
@@ -559,7 +563,7 @@ if ((deviceMode || args.includes("--fotos-landing")) && (!only || only === "/"))
     const st = await p.evaluate(() => {
       const main = [...document.querySelectorAll("main")].filter((el) => getComputedStyle(el).display !== "none")[0];
       const out = { scrollY: Math.round(scrollY), vw: innerWidth, vh: innerHeight, glHidden: 0, photos: [] };
-      [...document.querySelectorAll(".landing-photo")].forEach((wrap, i) => {
+      [...document.querySelectorAll(".landing-photo, .landing-movil-foto")].forEach((wrap, i) => {
         const img = wrap.querySelector("img");
         if (!img) return;
         let op = 1;

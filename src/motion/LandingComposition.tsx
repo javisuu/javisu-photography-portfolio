@@ -19,17 +19,13 @@ import DecipherWordmark from "./DecipherWordmark";
 import ScrambleText from "./ScrambleText";
 import { PANEL_ID, fijarPanel, panelAbierto, suscribirPanel } from "@/components/movil/panel";
 import {
-  COLOCACION_MOVIL_RESERVA,
-  LANDING_LAYOUT_MOVIL,
-  altosMovil,
-  geometriaMovilPx,
+  componerLandingMovil,
   modoComposicion,
-  propiedadesMovil,
-  sizesMovil,
-  type ColocacionMovil,
-  type ModoComposicion,
+  ordenMovil,
+  unidadMovilPx,
 } from "./landingLayoutMovil";
-import { useEsMovil } from "@/lib/movil";
+import LandingMovil from "./LandingMovil";
+import { MOVIL_H_QUERY, useEsMovil } from "@/lib/movil";
 
 // Rendered once from the root layout (not per-route from app/page.tsx) so
 // it survives navigating away and back — see the `active` plumbing below.
@@ -206,12 +202,6 @@ function itemHeightVh(item: LayoutItem, viewportW: number, viewportH: number): n
   return ((widthPx / ratio) / viewportH) * 100;
 }
 
-// Spec 021: whether reaching the end of the mobile landing will open the
-// panel. Disarmed when it fires; re-armed once the reader has gone back up at
-// least half a screen (amendment 1: every arrival at the end, but not the
-// bounce or a short back-and-forth there).
-let panelFinalArmado = true;
-
 // Hand-authored layout — reference viewport 1440x900. All 15 verified
 // non-overlapping at rest at that reference. Six photos are pinned
 // (depth: 0) because their margin to a neighbor is too thin to survive
@@ -253,8 +243,6 @@ const LANDING_LAYOUT: Record<string, Placement> = {
 type LayoutItem = {
   photo: Photo;
   placement: Placement;
-  /** Spec 021: the mobile composition (applied by CSS under movil:). */
-  movil: ColocacionMovil;
 };
 
 function buildLayout(photos: Photo[]): LayoutItem[] {
@@ -265,24 +253,8 @@ function buildLayout(photos: Photo[]): LayoutItem[] {
       w: 20,
       depth: 0.3,
     };
-    const movil = (photo.id && LANDING_LAYOUT_MOVIL[photo.id]) || COLOCACION_MOVIL_RESERVA;
-    return { photo, placement, movil };
+    return { photo, placement };
   });
-}
-
-// Spec 021: rest geometry in px (document coordinates, copy 0) of one photo
-// in the composition the CSS is showing (`modoComposicion()`). On desktop it
-// is exactly the old actualWidthVw/itemHeightVh arithmetic.
-function geometriaPx(
-  item: LayoutItem,
-  modo: ModoComposicion,
-  vw: number,
-  vh: number
-): { x: number; y: number; ancho: number; alto: number } {
-  const ratio = item.photo.width / item.photo.height;
-  if (modo !== "escritorio") return geometriaMovilPx(item.movil, ratio, modo, vw, vh);
-  const ancho = (actualWidthVw(item.placement.w, vw) / 100) * vw;
-  return { x: (item.placement.x / 100) * vw, y: (item.placement.y / 100) * vh, ancho, alto: ancho / ratio };
 }
 
 // An item participates in the gather-and-release entrance only if its
@@ -293,18 +265,23 @@ function geometriaPx(
 // dimensions, same as the gather point itself.
 const ENTRANCE_PARTICIPATION_EXPAND_VH = 15;
 function participatesInEntrance(item: LayoutItem, viewportW: number, viewportH: number): boolean {
-  const modo = modoComposicion();
-  if (modo !== "escritorio") {
-    // Spec 021: the same rule, in px, from the mobile composition.
-    const g = geometriaPx(item, modo, viewportW, viewportH);
-    const expand = (ENTRANCE_PARTICIPATION_EXPAND_VH / 100) * viewportH;
-    return g.y + g.alto >= -expand && g.y <= viewportH + expand;
-  }
   const heightVh = itemHeightVh(item, viewportW, viewportH);
   const top = item.placement.y;
   const bottom = top + heightVh;
   return bottom >= -ENTRANCE_PARTICIPATION_EXPAND_VH && top <= 100 + ENTRANCE_PARTICIPATION_EXPAND_VH;
 }
+
+// Spec 025: the same rule for the mobile photos, from their live rect (the
+// generated composition has no hand-tuned reference to compute it from).
+function participaRect(rect: DOMRect, viewportH: number): boolean {
+  const expand = (ENTRANCE_PARTICIPATION_EXPAND_VH / 100) * viewportH;
+  return rect.bottom >= -expand && rect.top <= viewportH + expand;
+}
+
+// Spec 025: on mobile the desktop photos are `display: none`, but their
+// priority preloads still fire. Ask for about the mobile size there, not
+// the desktop's below-900px 2.4x.
+const SIZES_ESCRITORIO_EN_MOVIL = `${MOVIL_H_QUERY} 240px, (pointer: coarse) and (orientation: portrait) and (max-width: 1024px) 34vw`;
 
 // One entry per participating (copy-0) index. dx/dy/jr are the distance
 // (px) and rotation (deg) from that item's own natural position to the
@@ -314,6 +291,10 @@ function participatesInEntrance(item: LayoutItem, viewportW: number, viewportH: 
 // converges on a stale target if the viewport changes mid-run.
 type PileParticipant = { dx: number; dy: number; jr: number };
 type PileEntranceState = {
+  // Spec 025: the elements this entrance drives — the desktop photos, or
+  // the mobile layer's (LandingMovil). Indices below index these arrays.
+  inner: (HTMLDivElement | null)[];
+  outer: (HTMLDivElement | null)[];
   participants: Map<number, PileParticipant>;
   // performance.now() timestamp each index joined the pile (phase A's
   // own fade-in start) — absent until that photo's decode resolves.
@@ -341,7 +322,14 @@ type PileEntranceState = {
   joinCounter: number;
 };
 
-export default function LandingComposition({ photos }: { photos: Photo[] }) {
+export default function LandingComposition({
+  photos,
+  fotosMovil,
+}: {
+  photos: Photo[];
+  /** Spec 025: every photo of the archive, for the mobile landing only. */
+  fotosMovil: Photo[];
+}) {
   // Rendered persistently from the root layout so its GL scene (and
   // Lenis instance) never have to tear down and rebuild on navigation —
   // `active` is the one thing that's actually route-dependent here.
@@ -385,10 +373,16 @@ export default function LandingComposition({ photos }: { photos: Photo[] }) {
   }, [active]);
 
   const layout = useMemo(() => buildLayout(photos), [photos]);
-  const altoMovil = useMemo(
-    () => altosMovil(layout.map((item) => ({ ratio: item.photo.width / item.photo.height, c: item.movil }))),
-    [layout]
+  // Spec 025: the mobile landing's photos, order and composition (generated,
+  // deterministic: the server HTML already carries it).
+  const fotosMovilOrden = useMemo(() => ordenMovil(fotosMovil), [fotosMovil]);
+  const composicionMovil = useMemo(
+    () => componerLandingMovil(fotosMovilOrden.map((f) => f.width / f.height)),
+    [fotosMovilOrden]
   );
+  const movilExteriores = useRef<(HTMLDivElement | null)[]>([]);
+  const movilInteriores = useRef<(HTMLDivElement | null)[]>([]);
+  const [focalMovil, setFocalMovil] = useState(0);
   // Two nested refs per rendered (possibly duplicated) photo instance —
   // NOT one. `itemRefs` is the positioned (top/left/width) OUTER wrapper,
   // written ONLY by the ongoing scroll-parallax loop, from frame one,
@@ -499,9 +493,24 @@ export default function LandingComposition({ photos }: { photos: Photo[] }) {
     // one navigation is the regression to watch for.
     console.log("[entrance] start", { arriveKey });
 
-    const copyZero = entranceElRefs.current.slice(0, layout.length);
-    const outerZero = itemRefs.current.slice(0, layout.length);
-    const imgZero = imgRefs.current.slice(0, layout.length);
+    // Spec 025: on mobile the entrance plays on the mobile layer's photos.
+    // The other set is left at rest and visible, so a tablet that rotates
+    // out of (or into) the mobile query never shows an empty landing.
+    const enMovil = modoComposicion() !== "escritorio";
+    const n = enMovil ? fotosMovilOrden.length : layout.length;
+    const inner = enMovil ? movilInteriores.current : entranceElRefs.current;
+    const outer = enMovil ? movilExteriores.current : itemRefs.current;
+    const copyZero = inner.slice(0, n);
+    const outerZero = outer.slice(0, n);
+    const imgZero = enMovil
+      ? copyZero.map((el) => el?.querySelector("img") ?? null)
+      : imgRefs.current.slice(0, n);
+    const otro = enMovil ? entranceElRefs.current.slice(0, layout.length) : movilInteriores.current;
+    otro.forEach((el) => {
+      if (!el) return;
+      el.style.transform = "";
+      el.style.opacity = "1";
+    });
 
     // Participation AND each participant's pile offset are both measured
     // from the REAL, already-laid-out DOM rect (getBoundingClientRect on
@@ -517,12 +526,11 @@ export default function LandingComposition({ photos }: { photos: Photo[] }) {
     const centerY = viewportHeight / 2;
 
     const participants = new Map<number, PileParticipant>();
-    for (let i = 0; i < layout.length; i++) {
-      const item = layout[i];
+    for (let i = 0; i < n; i++) {
       const outerEl = outerZero[i];
       if (!outerEl || !copyZero[i]) continue;
-      if (!participatesInEntrance(item, viewportWidth, viewportHeight)) continue;
       const rect = outerEl.getBoundingClientRect();
+      if (enMovil ? !participaRect(rect, viewportHeight) : !participatesInEntrance(layout[i], viewportWidth, viewportHeight)) continue;
       const { jx, jy, jr } = pileJitterFor(i);
       participants.set(i, {
         dx: centerX + jx - (rect.left + rect.width / 2),
@@ -534,7 +542,7 @@ export default function LandingComposition({ photos }: { photos: Photo[] }) {
     // Non-participants: never near the viewport at arrival, so they sit
     // at their final position from the start — nothing to hide, nothing
     // to animate, no transform ever written for them.
-    for (let i = 0; i < layout.length; i++) {
+    for (let i = 0; i < n; i++) {
       if (participants.has(i)) continue;
       const el = copyZero[i];
       if (el) {
@@ -550,6 +558,8 @@ export default function LandingComposition({ photos }: { photos: Photo[] }) {
 
     const entranceStartNow = performance.now();
     const state: PileEntranceState = {
+      inner,
+      outer,
       participants,
       joinedAt: new Map(),
       startTime: entranceStartNow,
@@ -620,7 +630,7 @@ export default function LandingComposition({ photos }: { photos: Photo[] }) {
         // GLSurface's renderOrderRef doc).
         const outerEl = outerZero[i];
         if (outerEl) outerEl.style.zIndex = String(state.joinCounter);
-        renderOrderRef.current[i] = state.joinCounter;
+        if (!enMovil) renderOrderRef.current[i] = state.joinCounter;
         state.joinedAt.set(i, performance.now());
         maybeScheduleDispersal();
       }
@@ -690,7 +700,7 @@ export default function LandingComposition({ photos }: { photos: Photo[] }) {
       const centerX = viewportWidth / 2;
       const centerY = viewportHeight / 2;
       state.participants.forEach((p, i) => {
-        const outerEl = itemRefs.current[i];
+        const outerEl = state.outer[i];
         if (!outerEl) return;
         const rect = outerEl.getBoundingClientRect();
         const { jx, jy } = pileJitterFor(i);
@@ -712,8 +722,19 @@ export default function LandingComposition({ photos }: { photos: Photo[] }) {
     entranceStartedForKeyRef.current = arriveKey;
     entranceRef.current = null;
     const REDUCED_FADE_MS = 400;
-    const copyZero = entranceElRefs.current.slice(0, layout.length);
-    const imgZero = imgRefs.current.slice(0, layout.length);
+    // Spec 025: the mobile layer on mobile, the other set at rest (see
+    // startPileEntrance).
+    const enMovil = modoComposicion() !== "escritorio";
+    const n = enMovil ? fotosMovilOrden.length : layout.length;
+    const copyZero = (enMovil ? movilInteriores.current : entranceElRefs.current).slice(0, n);
+    const imgZero = enMovil
+      ? copyZero.map((el) => el?.querySelector("img") ?? null)
+      : imgRefs.current.slice(0, n);
+    (enMovil ? entranceElRefs.current.slice(0, layout.length) : movilInteriores.current).forEach((el) => {
+      if (!el) return;
+      el.style.transform = "";
+      el.style.opacity = "1";
+    });
     copyZero.forEach((maybeEl, i) => {
       if (!maybeEl) return;
       const el = maybeEl;
@@ -752,12 +773,14 @@ export default function LandingComposition({ photos }: { photos: Photo[] }) {
       // Parallax — outer wrapper, every frame, unconditionally. Pinned
       // (depth: 0) items are the one exception: never touched, at all,
       // by this loop — same rule as always.
-      // Spec 021: the mobile composition has its own depths.
+      // Spec 025: on mobile, the mobile layer's photos and their own
+      // depths; the desktop photos are display: none there.
       const enMovil = modoComposicion() !== "escritorio";
-      itemRefs.current.forEach((el, flatIndex) => {
+      (enMovil ? movilExteriores.current : itemRefs.current).forEach((el, flatIndex) => {
         if (!el) return;
-        const item = layout[flatIndex % layout.length];
-        const depth = enMovil ? item.movil.depth : item.placement.depth;
+        const depth = enMovil
+          ? (composicionMovil.fotos[flatIndex]?.depth ?? 0)
+          : layout[flatIndex % layout.length].placement.depth;
         if (depth === 0) return;
         const rect = el.getBoundingClientRect();
         const elementCenter = rect.top + rect.height / 2;
@@ -786,7 +809,7 @@ export default function LandingComposition({ photos }: { photos: Photo[] }) {
         if (!entrance.dispersing) {
           entrance.participants.forEach((p, i) => {
             if (entrance.stragglers.has(i)) return;
-            const el = entranceElRefs.current[i];
+            const el = entrance.inner[i];
             const joinedAt = entrance.joinedAt.get(i);
             if (!el || joinedAt == null) return; // hasn't joined yet — stays invisible
             const elapsed = now - joinedAt;
@@ -798,7 +821,7 @@ export default function LandingComposition({ photos }: { photos: Photo[] }) {
           let allSettled = true;
           entrance.participants.forEach((p, i) => {
             if (entrance.stragglers.has(i)) return;
-            const el = entranceElRefs.current[i];
+            const el = entrance.inner[i];
             const delayMs = entrance.disperseDelays.get(i);
             if (!el || delayMs == null) return;
             const elapsed = now - entrance.disperseStartTime - delayMs;
@@ -819,7 +842,7 @@ export default function LandingComposition({ photos }: { photos: Photo[] }) {
             el.style.opacity = "1";
           });
           entrance.stragglers.forEach((i) => {
-            const el = entranceElRefs.current[i];
+            const el = entrance.inner[i];
             const fadeStart = entrance.stragglerFadeStart.get(i);
             if (!el) return;
             if (fadeStart == null) {
@@ -844,21 +867,18 @@ export default function LandingComposition({ photos }: { photos: Photo[] }) {
     }
     frame = requestAnimationFrame(update);
     return () => cancelAnimationFrame(frame);
-  }, [active, reducedMotion, layout]);
+  }, [active, reducedMotion, layout, composicionMovil]);
 
   // Counter: which photo is closest to viewport-center right now, within
   // one SEQUENCE_HEIGHT_VH cycle (so it cycles 01..14..01.. with the loop).
   // Spec 021: on mobile there is no Lenis; the same search runs from the
-  // native scroll, with no wrap (the mobile landing is finite).
+  // native scroll, over the mobile composition (spec 025).
   const activoMovil = esMovil === true && active;
   useEffect(() => {
     const lenis = lenisRef.current;
     if (esMovil === true) {
       if (!activoMovil) return;
-      const onWindowScroll = () => {
-        focalFrom(window.scrollY);
-        panelAlFinal(window.scrollY);
-      };
+      const onWindowScroll = () => focalMovilDesde(window.scrollY);
       onWindowScroll();
       window.addEventListener("scroll", onWindowScroll, { passive: true });
       return () => window.removeEventListener("scroll", onWindowScroll);
@@ -871,51 +891,34 @@ export default function LandingComposition({ photos }: { photos: Photo[] }) {
       focalFrom(wrapped);
     }
 
-    // Spec 021 (CA13): the second trigger of the mobile panel. When the
-    // last photo's centre crosses the viewport centre, the panel opens; it
-    // opens again only after going back up half a screen (amendment 1).
-    function panelAlFinal(scrollPx: number) {
+    // Spec 025: the mobile photo whose centre is closest to the viewport's.
+    function focalMovilDesde(scrollPx: number) {
       const modo = modoComposicion();
       if (modo === "escritorio") return;
-      let ultimo = -Infinity;
-      for (const item of layout) {
-        const g = geometriaPx(item, modo, window.innerWidth, window.innerHeight);
-        ultimo = Math.max(ultimo, g.y + g.alto / 2);
-      }
-      const centro = scrollPx + window.innerHeight / 2;
-      if (!panelFinalArmado) {
-        if (centro <= ultimo - window.innerHeight / 2) panelFinalArmado = true;
-        return;
-      }
-      // The document is sized so that, at its very bottom, the last photo's
-      // centre sits exactly on the viewport centre (altosMovil). scrollY is
-      // whole pixels and that height isn't, so at some widths (430, 834) the
-      // bottom stays a fraction short: 1 px of slack, and the bottom itself
-      // always counts.
-      const fondo = document.documentElement.scrollHeight - window.innerHeight;
-      if (centro >= ultimo - 1 || scrollPx >= fondo - 1) {
-        panelFinalArmado = false;
-        fijarPanel(true);
-      }
+      const u = unidadMovilPx(modo, window.innerWidth);
+      const focal = (scrollPx + window.innerHeight / 2) / u;
+      let mejor = 0;
+      let distancia = Infinity;
+      composicionMovil.fotos.forEach((f, i) => {
+        const d = Math.abs(f.y + f.h / 2 - focal);
+        if (d < distancia) {
+          distancia = d;
+          mejor = i;
+        }
+      });
+      setFocalMovil(mejor);
     }
 
     function focalFrom(scrollPx: number) {
       const focalPageY = scrollPx + window.innerHeight / 2;
-      const modo = modoComposicion();
 
       let bestIndex = 0;
       let bestDistance = Infinity;
       layout.forEach((item, i) => {
-        let centerYPx: number;
-        if (modo === "escritorio") {
-          const heightVh = itemHeightVh(item, window.innerWidth, window.innerHeight);
-          centerYPx =
-            (item.placement.y / 100) * window.innerHeight +
-            ((heightVh / 100) * window.innerHeight) / 2;
-        } else {
-          const g = geometriaPx(item, modo, window.innerWidth, window.innerHeight);
-          centerYPx = g.y + g.alto / 2;
-        }
+        const heightVh = itemHeightVh(item, window.innerWidth, window.innerHeight);
+        const centerYPx =
+          (item.placement.y / 100) * window.innerHeight +
+          ((heightVh / 100) * window.innerHeight) / 2;
         const distance = Math.abs(centerYPx - focalPageY);
         if (distance < bestDistance) {
           bestDistance = distance;
@@ -930,7 +933,7 @@ export default function LandingComposition({ photos }: { photos: Photo[] }) {
     // `esMovil` changes once (null -> its value after hydration); on desktop
     // that is when Lenis exists for the first time. `activoMovil` is always
     // false on desktop, so desktop re-subscribes exactly when it did before.
-  }, [lenisRef, layout, esMovil, activoMovil]);
+  }, [lenisRef, layout, esMovil, activoMovil, composicionMovil]);
 
   return (
     <main style={{ display: active ? undefined : "none" }}>
@@ -948,14 +951,12 @@ export default function LandingComposition({ photos }: { photos: Photo[] }) {
           layout.tsx; z-10 keeps this layer explicitly below the chrome's
           z-20/z-30. */}
       <div
-        className="landing-secuencia relative z-10 w-screen"
+        // Spec 025: on mobile the photos are LandingMovil's (below).
+        className="landing-secuencia relative z-10 w-screen movil:hidden"
         style={{
           height: `calc(${SEQUENCE_HEIGHT_VH}vh + 100vh)`,
           overflowX: "clip",
           overflowY: "clip",
-          // Spec 021: finite height on mobile, applied by globals.css.
-          ["--movil-alto" as string]: altoMovil.vertical,
-          ["--movil-alto-h" as string]: altoMovil.horizontal,
         }}
       >
         {Array.from({ length: COPIES }).map((_, copy) =>
@@ -966,14 +967,11 @@ export default function LandingComposition({ photos }: { photos: Photo[] }) {
               ref={(el) => {
                 itemRefs.current[copy * layout.length + i] = el;
               }}
-              // Spec 021: the infinite-scroll copy doesn't exist on mobile
-              // (finite landing, Javi's answer 4).
-              className={copy === 0 ? "absolute landing-photo" : "absolute landing-photo movil:hidden"}
+              className="absolute landing-photo"
               style={{
                 top: `${item.placement.y + copy * SEQUENCE_HEIGHT_VH}vh`,
                 left: `${item.placement.x}%`,
                 ["--landing-photo-w" as string]: `${item.placement.w}vw`,
-                ...propiedadesMovil(item.movil),
               }}
             >
               {/* Entrance-owned wrapper, nested inside the parallax-owned
@@ -1018,9 +1016,10 @@ export default function LandingComposition({ photos }: { photos: Photo[] }) {
                   // min(w * 2.4, 85)vw, so ask for that width there — asking
                   // for w vw fetched an image ~2.4x too narrow on phones.
                   // At 900px and up the value is exactly the old one.
-                  // Spec 021: the two mobile compositions go first; with a
-                  // fine pointer neither matches, so desktop is unchanged.
-                  sizes={`${sizesMovil(item.movil)}, (max-width: 899px) ${+Math.min(item.placement.w * 2.4, 85).toFixed(2)}vw, ${item.placement.w}vw`}
+                  // Spec 025: on mobile these are display: none (see
+                  // SIZES_ESCRITORIO_EN_MOVIL); with a fine pointer neither
+                  // entry matches, so desktop is unchanged.
+                  sizes={`${SIZES_ESCRITORIO_EN_MOVIL}, (max-width: 899px) ${+Math.min(item.placement.w * 2.4, 85).toFixed(2)}vw, ${item.placement.w}vw`}
                   // Every copy-0 photo needs to actually be fetching from
                   // the start for its own decode (see whenImageReady) to
                   // ever resolve — next/image lazy-loads everything but
@@ -1048,6 +1047,14 @@ export default function LandingComposition({ photos }: { photos: Photo[] }) {
           })
         )}
       </div>
+
+      {/* Spec 025: the mobile landing's photos (display: none off mobile). */}
+      <LandingMovil
+        fotos={fotosMovilOrden}
+        composicion={composicionMovil}
+        exteriores={movilExteriores}
+        interiores={movilInteriores}
+      />
 
       {/* GLSurface mirrors the <img>s above onto one full-viewport canvas
           once a WebGL context is confirmed (see glStatus). It owns no
@@ -1111,7 +1118,7 @@ export default function LandingComposition({ photos }: { photos: Photo[] }) {
           below). Phone landscape: vertically centred, 47 px safe margin. */}
       <Link
         href="/credits"
-        className="fixed left-4 top-1/2 z-20 -translate-y-1/2 -rotate-90 text-[12px] uppercase tracking-[0.2em] text-[#B0B0B0] hover:text-[#666] md:left-6 movil:left-[-40px] movil:top-auto movil:bottom-[174px] movil:flex movil:h-10 movil:w-[120px] movil:translate-y-0 movil:items-center movil:justify-center movil:tracking-[0.18em] movil:text-[#666] movil-h:left-[7px] movil-h:top-1/2 movil-h:bottom-auto movil-h:-translate-y-1/2"
+        className="fixed left-4 top-1/2 z-20 -translate-y-1/2 -rotate-90 text-[12px] uppercase tracking-[0.2em] text-[#B0B0B0] hover:text-[#666] md:left-6 movil:hidden"
       >
         <ScrambleText text="Credits" />
       </Link>
@@ -1119,8 +1126,12 @@ export default function LandingComposition({ photos }: { photos: Photo[] }) {
       {/* Spec 025: no bottom bar on mobile any more; the counter sits on the
           home indicator's 34 px (21 px in landscape) plus 8. */}
       <div className="pointer-events-none fixed inset-x-0 bottom-8 z-20 flex justify-end px-6 text-[12px] uppercase tracking-[0.18em] text-[#888] md:px-10 movil:bottom-[42px] movil-h:bottom-[29px] movil-h:px-[47px]">
-        <span className="tabular-nums">
+        <span className="tabular-nums movil:hidden">
           {String(focalIndex + 1).padStart(2, "0")} / {String(photos.length).padStart(2, "0")}
+        </span>
+        {/* Spec 025: the mobile landing counts its own photos. */}
+        <span className="hidden tabular-nums movil:inline">
+          {String(focalMovil + 1).padStart(2, "0")} / {String(fotosMovilOrden.length).padStart(2, "0")}
         </span>
       </div>
 

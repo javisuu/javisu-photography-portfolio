@@ -37,14 +37,25 @@ Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores, con su co
     - `ipad-mini`: CA9 de la 024 por tiempos (despliegue 580 ms y fundido reduced 233 ms), la misma familia que en T0.
     - `ipad-h`: los `goto` agotados de siempre y deslizar/CA9 dpr, como en T0. Fuera de movil, el menu da `display: none`.
     - **Escritorio:** las 6 capturas iguales a `025-capturas-base/` (CA1). Los fallos son los de tiempos de la lista de T0 (`transicion`, B10, frames del atlas); ninguno nuevo que se repita.
-- [ ] **T2** · Composicion generada, sin numero ni `CREDITS`, una sola vuelta
-  - **Fichero(s):** `landingLayoutMovil.ts`, `LandingMovil.tsx`, `LandingComposition.tsx`, `globals.css` y `landingMovil.mjs`.
+- [x] **T2** · Composicion generada, sin numero ni `CREDITS`, una sola vuelta
+  - **Fichero(s):**
+    - `landingLayoutMovil.ts` (reescrito: generador con semilla, la tabla de la 021 fuera), `LandingMovil.tsx` (nuevo: la capa movil, aparte de las `.landing-photo` de escritorio), `LandingComposition.tsx`, `layout.tsx`, `globals.css`;
+    - `MenuMovil.tsx`: el icono `+` de trazo 2 px (Javi, 2026-12-03: «el más con un icono más grueso y visible»);
+    - `landingMovil.mjs` (CA7/CA8 de la 025; fuera CA4, CA5, CA9 y CA13 de la 021) y los selectores de `diagnostico.mjs`, `fallos-gl.mjs` y `navegacion.mjs` (`.landing-movil-foto`; el contador visible de los dos).
   - **Comprobacion:**
     - CA7, CA8, CA12 y CA14 en los cinco perfiles;
     - el blend con una foto bajo SUQUIA;
     - CA1 y CA2;
     - capturas de dos o tres rangos de tamano → Javi elige.
   - El panel del final se quita aqui: con una vuelta, el landing todavia tiene final.
+  - **Rango:** Javi eligio «A» (2026-12-03): 20–28 % del ancho para una 3:2, cuatro tamanos, huecos de 11 a 20 u (simulado: 11–14 fotos a la vez en iPhone, 8–11 en iPad mini).
+  - **Medido el 2026-12-03.** Salidas en el scratchpad: `2026-12-03_025-t2-<perfil>.txt` (primera pasada), `-t2b-` (tras corregir el contador y la proporcion) y `-t2c-` (iPhones).
+    - `ipad-mini` e `ipad`: sin fallos.
+    - `iphone` e `iphone-max`: sin fallos (`-t2c-`).
+    - `iphone-h`: CA8 de 8 a 14 da 4–5 fotos: el horizontal es provisional hasta la T4.
+    - `ipad-h`: deslizar en `/albums`, el mismo fallo que en T0 y T1.
+    - **Escritorio:** las 6 capturas iguales a `025-capturas-base/` (CA1). Fallos: dos CA11 de `transicion reduced` por tiempos, de la lista de T0.
+    - Dos falsos fallos del diagnostico corregidos: el contador medido era el de escritorio (oculto en movil), y la proporcion de fotos de ~48 px salia de `naturalWidth`, que con `srcset` se corrige por densidad y se redondea (un fichero de 256 px da 47x85). La foto lleva ademas `aspect-ratio` con su proporcion.
 - [ ] **T3** · Infinito por vueltas con ventana
   - **Fichero(s):** `LandingMovil.tsx`, `LandingComposition.tsx` (`focalFrom` con `mod H`) y `landingMovil.mjs`.
   - **Comprobacion:**

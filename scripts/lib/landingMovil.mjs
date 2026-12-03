@@ -1,8 +1,9 @@
-// Seccion `landing-movil` del diagnostico (spec 021): el landing en movil.
-// Composicion (fotos enteras a lo ancho y a lo alto, 40-65 % del ancho en el
-// telefono en vertical, <= 300 px de alto en horizontal), sin GL ni Lenis,
-// scroll nativo y finito, parallax 0,9-1,1, wordmark y descriptor a su
-// tamaño movil y el panel que salta una vez al llegar al final.
+// Seccion `landing-movil` del diagnostico (spec 021, rehecha por la 025): el
+// landing en movil. Composicion generada (fotos enteras dentro de los lados,
+// como mucho el 40 % del ancho, al menos tres tamanos, de 8 a 14 a la vez,
+// nunca tres seguidas en la misma columna), sin numero ni CREDITS, sin GL ni
+// Lenis, scroll nativo, parallax 0,9-1,1, wordmark y descriptor a su tamaño
+// movil. Desde la 025 el panel ya no se abre al llegar al final.
 //
 // Solo en modo dispositivo, y solo si el perfil es movil (la misma media
 // query que la variante `movil:`, MOVIL de ./navegacion.mjs).
@@ -16,9 +17,10 @@ import { MOVIL, MOVIL_H } from "./navegacion.mjs";
 import { applyCpu, frameRecorder, frameStats } from "./dispositivo.mjs";
 
 const ESPERA_LANDING = 3500;
-const ALTO_BARRA = 78, ALTO_BARRA_H = 57, MARGEN_H = 47;
-const ALTO_MAX_H = 300;
-const ANCHO_MIN = 0.40, ANCHO_MAX = 0.65;
+const MARGEN_H = 47;
+// Spec 025, CA7 y CA8.
+const ANCHO_MAX = 0.40;
+const VISIBLES_MIN = 8, VISIBLES_MAX = 14;
 const PASO = 0.4; // fraccion del alto del viewport por arrastre
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const r1 = (x) => (x == null ? "—" : Math.round(x * 10) / 10);
@@ -65,15 +67,15 @@ async function arrastreMedido(cdp, p, x, y0, dy, pasos = 14) {
 // En la pagina: las fotos del landing, el wordmark, el descriptor, el panel.
 function medirLanding() {
   const main = [...document.querySelectorAll("main")].find((m) => getComputedStyle(m).display !== "none");
-  const fotos = [...(main?.querySelectorAll(".landing-photo") ?? [])]
-    .filter((el) => getComputedStyle(el).display !== "none")
+  const fotos = [...(main?.querySelectorAll(".landing-movil-foto") ?? [])]
+    .filter((el) => el.getBoundingClientRect().width > 0)
     .map((el) => {
       const img = el.querySelector("img");
       const b = (img ?? el).getBoundingClientRect();
       const nw = img?.naturalWidth || +img?.getAttribute("width") || 0;
       const nh = img?.naturalHeight || +img?.getAttribute("height") || 0;
       const src = (img?.currentSrc || img?.src || "").split("url=").pop().split("&")[0].split("%2F").slice(-2).join("/").slice(0, 40);
-      return { src, l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height, nw, nh, oculta: img ? getComputedStyle(img).visibility === "hidden" : false };
+      return { src, l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height, nw, nh, oculta: img ? getComputedStyle(img).visibility === "hidden" : false, numero: /\d/.test(el.textContent), wu: +el.style.getPropertyValue("--w") };
     });
   const lienzos = [...(main?.querySelectorAll("canvas") ?? [])].filter((c) => getComputedStyle(c).display !== "none" && c.getBoundingClientRect().width > 0).length;
   const h1 = [...document.querySelectorAll("h1")].find((h) => getComputedStyle(h).mixBlendMode === "difference");
@@ -102,7 +104,9 @@ function medirLanding() {
   const desc = [...document.querySelectorAll("p")].find((p) => /selected photographs/i.test(p.textContent) && getComputedStyle(p).position === "fixed");
   const db = desc?.getBoundingClientRect();
   const disparador = document.querySelector("[data-panel-disparador]");
+  const credits = [...(main?.querySelectorAll('a[href="/credits"]') ?? [])].filter((a) => a.getBoundingClientRect().width > 0 && getComputedStyle(a).visibility !== "hidden").length;
   return {
+    credits,
     vw: innerWidth, vh: innerHeight, y: scrollY, fin: document.documentElement.scrollHeight - innerHeight,
     lenis: document.documentElement.classList.contains("lenis"),
     fotos, lienzos,
@@ -140,7 +144,6 @@ export async function seccionLandingMovil({ browser, BASE, CTX, log, rule, addIn
   }
   const telefono = !horizontal && CTX.viewport.width < 600;
   const tablet = !horizontal && !telefono;
-  const altoBarra = horizontal ? ALTO_BARRA_H : ALTO_BARRA;
   const cpuOk = cpu > 1 ? await applyCpu(ctx, p, { motor, cpu }) : false;
 
   // ---- reposo: GL, Lenis, wordmark, descriptor ----
@@ -156,23 +159,47 @@ export async function seccionLandingMovil({ browser, BASE, CTX, log, rule, addIn
     const lineas = horizontal ? m.desc.h <= 17 : Math.abs(m.desc.h - 36) <= 1;
     const t = m.h1?.texto;
     const libre = !t || m.desc.t >= t.b - 0.5 || m.desc.b <= t.t + 0.5;
-    addInv("/", `landing-movil · CA12 descriptor a 12 px en ${horizontal ? "una linea" : "dos lineas"}, sin cortar el nombre, encima de la barra`, Math.abs(m.desc.fs - 12) <= 0.25 && lineas && libre && m.desc.b <= m.vh - altoBarra + 0.5, `${m.desc.fs} px, alto ${r1(m.desc.h)}, ${r1(m.desc.t)}-${r1(m.desc.b)} frente al nombre ${r1(t?.t)}-${r1(t?.b)}`);
+    addInv("/", `landing-movil · CA12 descriptor a 12 px en ${horizontal ? "una linea" : "dos lineas"}, sin cortar el nombre, dentro del viewport`, Math.abs(m.desc.fs - 12) <= 0.25 && lineas && libre && m.desc.b <= m.vh + 0.5, `${m.desc.fs} px, alto ${r1(m.desc.h)}, ${r1(m.desc.t)}-${r1(m.desc.b)} frente al nombre ${r1(t?.t)}-${r1(t?.b)}`);
   } else addInv("/", "landing-movil · CA12 descriptor", false, "no encontrado");
+  // Spec 025, CA7: ni numero bajo las fotos ni CREDITS girado.
+  addInv("/", "landing-movil · CA7 (025) sin numero bajo las fotos ni CREDITS", m.fotos.length > 0 && m.fotos.every((f) => !f.numero) && m.credits === 0, `fotos ${m.fotos.length}, con numero ${m.fotos.filter((f) => f.numero).length}, CREDITS ${m.credits}`);
 
   // ---- geometria por paso (CA3, CA4, CA5) y fluidez (CA14) ----
-  const malos = { ancho: new Set(), fuera: new Set(), fraccion: new Set(), alto: new Set() };
+  const malos = { ancho: new Set(), fuera: new Set(), fraccion: new Set(), escala: new Set(), visibles: new Set(), columna: new Set() };
   const fracciones = new Map();
-  const revisar = (m) => {
-    for (const f of m.fotos) {
-      if (!(f.b > 0 && f.t < m.vh)) continue;
+  const unidad = horizontal ? (m.vw - 2 * MARGEN_H) / 100 : m.vw / 100;
+  // `etiqueta`: solo en reposo y tras 1, 2 y 3 alturas se cuentan las fotos
+  // a la vez (CA8); al final de la vuelta (T2, todavia finita) hay menos.
+  const revisar = (m, etiqueta = null) => {
+    const enVista = m.fotos.filter((f) => f.b > 0 && f.t < m.vh);
+    if (etiqueta && (enVista.length < VISIBLES_MIN || enVista.length > VISIBLES_MAX)) malos.visibles.add(`${etiqueta}: ${enVista.length}`);
+    for (const f of enVista) {
       if (f.h > m.vh + 0.5 || f.w > m.vw + 0.5) malos.ancho.add(`${f.src} ${Math.round(f.w)}x${Math.round(f.h)}`);
-      if (f.l < -0.5 || f.r > m.vw + 0.5) malos.fuera.add(`${f.src} ${r1(f.l)}..${r1(f.r)}`);
+      const l0 = horizontal ? MARGEN_H : 0, r0 = horizontal ? m.vw - MARGEN_H : m.vw;
+      if (f.l < l0 - 0.5 || f.r > r0 + 0.5) malos.fuera.add(`${f.src} ${r1(f.l)}..${r1(f.r)}`);
       fracciones.set(f.src, f.w / m.vw);
-      if (!horizontal && (f.w / m.vw < ANCHO_MIN - 0.005 || f.w / m.vw > ANCHO_MAX + 0.005)) malos.fraccion.add(`${f.src} ${(f.w / m.vw * 100).toFixed(1)} %`);
-      if (horizontal && (f.h > ALTO_MAX_H + 0.5 || f.l < MARGEN_H - 0.5 || f.r > m.vw - MARGEN_H + 0.5)) malos.alto.add(`${f.src} ${Math.round(f.w)}x${Math.round(f.h)} en ${r1(f.l)}..${r1(f.r)}`);
+      if (!horizontal && f.w / m.vw > ANCHO_MAX + 0.005) malos.fraccion.add(`${f.src} ${(f.w / m.vw * 100).toFixed(1)} %`);
+      // La misma fraccion del ancho en cualquier perfil: la del generador.
+      if (Math.abs(f.w - f.wu * unidad) > Math.max(1, 0.01 * f.w)) malos.escala.add(`${f.src} ${r1(f.w)} frente a ${r1(f.wu * unidad)}`);
+    }
+    // CA8: nunca tres fotos seguidas (en el orden de la composicion) con el mismo borde izquierdo.
+    for (let i = 2; i < m.fotos.length; i++) {
+      const [a, b, c] = [m.fotos[i - 2], m.fotos[i - 1], m.fotos[i]];
+      if (Math.abs(a.l - b.l) <= 2 && Math.abs(b.l - c.l) <= 2) malos.columna.add(`${a.src}, ${b.src}, ${c.src}`);
     }
   };
+  revisar(m, "reposo");
   revisar(m);
+
+  // CA8 (025): en reposo y tras 1, 2 y 3 alturas.
+  for (const k of [1, 2, 3]) {
+    await p.evaluate((k) => scrollTo(0, k * innerHeight), k);
+    await p.waitForTimeout(150);
+    revisar(await p.evaluate(medirLanding), `${k} alturas`);
+  }
+  await p.evaluate(() => scrollTo(0, 0));
+  await p.waitForTimeout(150);
+  m = await p.evaluate(medirLanding);
 
   if (!cdp) {
     // webkit: geometria con scrollTo; lo tactil no se puede medir.
@@ -181,7 +208,7 @@ export async function seccionLandingMovil({ browser, BASE, CTX, log, rule, addIn
       await p.waitForTimeout(80);
       revisar(await p.evaluate(medirLanding));
     }
-    for (const c of ["CA8 arrastre", "CA9 final", "CA10 parallax", "CA13 panel al final", "CA14 fluidez"]) noMedible.push(`landing-movil · ${c} (${motor}: sin CDP)`);
+    for (const c of ["CA8 arrastre", "CA10 parallax", "CA14 fluidez"]) noMedible.push(`landing-movil · ${c} (${motor}: sin CDP)`);
   } else {
     const x = m.vw / 2;
     const dy = m.vh * PASO;
@@ -194,58 +221,22 @@ export async function seccionLandingMovil({ browser, BASE, CTX, log, rule, addIn
     addInv("/", "landing-movil · CA8 arrastre de N px mueve scrollY N ± 2 px (pasado el umbral del dedo)", Math.abs(movido - dy) <= 2, `dedo ${r1(dy)}, scroll ${r1(movido)}`);
     revisar(m);
 
-    // Hacia abajo hasta el final: geometria en cada paso, panel, monotonia.
-    let panel = null, retrocesos = 0, quietos = 0, pasos = 0, ultimo = m.y;
+    // Hacia abajo hasta el final: geometria en cada paso y monotonia. Desde
+    // la 025 el panel no se abre al llegar (T2: una vuelta, todavia hay final).
+    let panel = false, retrocesos = 0, quietos = 0, pasos = 0, ultimo = m.y;
     while (quietos < 2 && pasos < 120) {
       await arrastre(cdp, x, y0, y1);
       pasos++;
       m = await p.evaluate(medirLanding);
-      if (m.panel && !panel) {
-        panel = { y: m.y, paso: pasos };
-        const ultima = m.fotos[m.fotos.length - 1];
-        panel.centro = ultima ? (ultima.t + ultima.b) / 2 - m.vh / 2 : null;
-        // Con el panel abierto, un arrastre de 1000 px no mueve el landing.
-        await arrastre(cdp, x, m.vh * 0.9, m.vh * 0.9 - 1000, 20).catch(() => {});
-        panel.yQuieto = await p.evaluate(() => scrollY);
-        await p.evaluate(() => document.querySelector("[data-panel-cerrar]")?.click());
-        await p.waitForTimeout(500);
-        panel.yTras = await p.evaluate(() => scrollY);
-        panel.cerrado = !(await p.evaluate(medirLanding)).panel;
-        m = await p.evaluate(medirLanding);
-      }
+      if (m.panel) panel = true;
       revisar(m);
       if (m.y < ultimo - 0.5) retrocesos++;
       quietos = Math.abs(m.y - ultimo) < 0.5 ? quietos + 1 : 0;
       ultimo = m.y;
     }
     const fps = frameStats(await p.evaluate(() => { window.__framesOn = false; return window.__frames; }));
-    log(`  hasta el final: ${pasos} arrastres · scrollY ${r1(m.y)} de ${r1(m.fin)} · fotos visibles ${m.fotos.length} · frames ${JSON.stringify(fps)}${cpuOk ? ` · cpu x${cpu}` : ""}`);
-
-    // CA9: hay final, sin vuelta, 15 fotos, la ultima entera encima de la barra.
-    const ultima = m.fotos[m.fotos.length - 1];
-    const ultimaOk = !!ultima && ultima.t >= 0 && ultima.b <= m.vh - altoBarra + 0.5;
-    addInv("/", "landing-movil · CA9 final sin vuelta, 15 fotos, la ultima entera encima de la barra",
-      Math.abs(m.y - m.fin) <= 1 && retrocesos === 0 && m.fotos.length === 15 && ultimaOk,
-      `scrollY ${r1(m.y)} / fin ${r1(m.fin)}, retrocesos ${retrocesos}, fotos ${m.fotos.length}, ultima ${ultima ? `${r1(ultima.t)}-${r1(ultima.b)}` : "—"} frente a la barra ${m.vh - altoBarra}`);
-
-    // CA13: el panel salta una vez, cuando la ultima foto cruza el centro.
-    addInv("/", "landing-movil · CA13 el panel salta al llegar al final, quieto mientras esta abierto, y Close vuelve al mismo sitio",
-      !!panel && panel.centro !== null && panel.centro <= 0.5 && Math.abs(panel.yQuieto - panel.y) <= 1 && Math.abs(panel.yTras - panel.y) <= 1 && panel.cerrado,
-      panel ? `paso ${panel.paso}, centro de la ultima ${r1(panel.centro)} px del centro, scrollY ${r1(panel.y)} → quieto ${r1(panel.yQuieto)} → tras Close ${r1(panel.yTras)}, cerrado ${panel.cerrado}` : "no salto");
-    // Enmienda 1. Un vaiven corto al final (un tercio de pantalla): no vuelve
-    // a saltar. Subir 1,6 pantallas y volver a bajar: salta otra vez.
-    const corto = m.vh / 3;
-    await arrastre(cdp, x, y1, y1 + corto);
-    await arrastre(cdp, x, y1 + corto, y1);
-    await arrastre(cdp, x, y0, y1);
-    const vaiven = (await p.evaluate(medirLanding)).panel;
-    addInv("/", "landing-movil · CA13 un vaiven corto al final no lo vuelve a abrir", !vaiven, "salto en el vaiven");
-    if (vaiven) await p.evaluate(() => document.querySelector("[data-panel-cerrar]")?.click());
-    for (let i = 0; i < 4; i++) await arrastre(cdp, x, y1, y0);
-    let otraVez = false;
-    for (let i = 0; i < 8; i++) { await arrastre(cdp, x, y0, y1); if ((await p.evaluate(medirLanding)).panel) { otraVez = true; break; } }
-    addInv("/", "landing-movil · CA13 tras subir y volver a bajar, salta otra vez", otraVez, "no salto");
-    if (otraVez) { await p.evaluate(() => document.querySelector("[data-panel-cerrar]")?.click()); await wait(400); }
+    log(`  hasta el final: ${pasos} arrastres · scrollY ${r1(m.y)} de ${r1(m.fin)} · fotos ${m.fotos.length} · frames ${JSON.stringify(fps)}${cpuOk ? ` · cpu x${cpu}` : ""}`);
+    addInv("/", "landing-movil · (025) scrollY no retrocede y el panel no se abre al bajar", retrocesos === 0 && !panel, `retrocesos ${retrocesos}, panel ${panel}`);
 
     if (cpu > 1) {
       if (cpuOk) addInv("/", `landing-movil · CA14 scroll sin frames > 50 ms (cpu x${cpu})`, fps && fps.long === 0, JSON.stringify(fps));
@@ -270,25 +261,16 @@ export async function seccionLandingMovil({ browser, BASE, CTX, log, rule, addIn
     const rr = await parallax(red.p, red.cdp);
     addInv("/", "landing-movil · CA10 con reduced motion, todas 1,0 ± 0,01", rr.min >= 0.99 && rr.max <= 1.01, `scroll ${r1(rr.d)}, de ${rr.min.toFixed(3)} a ${rr.max.toFixed(3)}`);
     await red.ctx.close();
-
-    // CA13: una carga nueva vuelve a saltar.
-    const otra = await nuevo();
-    let salto = false;
-    for (let i = 0; i < 120 && !salto; i++) {
-      await arrastre(otra.cdp, x, y0, y1);
-      const mm = await otra.p.evaluate(medirLanding);
-      salto = mm.panel;
-      if (Math.abs(mm.y - mm.fin) <= 1) break;
-    }
-    addInv("/", "landing-movil · CA13 en una carga nueva salta otra vez", salto, salto ? "" : "no salto");
-    await otra.ctx.close();
   }
 
   log(`  anchos (fraccion del viewport): ${[...fracciones].map(([s, f]) => `${s} ${(f * 100).toFixed(1)}`).join(" · ")}`);
+  const tamanos = new Set([...fracciones.values()].map((f) => Math.round(f * 100)));
   addInv("/", "landing-movil · CA3 cada foto en pantalla cabe a lo alto y a lo ancho", malos.ancho.size === 0, [...malos.ancho].slice(0, 4).join(" | "));
-  addInv("/", "landing-movil · CA3 ninguna foto sale por los lados", malos.fuera.size === 0, `${malos.fuera.size}: ${[...malos.fuera].slice(0, 4).join(" | ")}`);
-  if (!horizontal) addInv("/", `landing-movil · CA4 ancho de cada foto entre el 40 y el 65 %${tablet ? " (tablet)" : ""}`, malos.fraccion.size === 0, `${malos.fraccion.size}: ${[...malos.fraccion].slice(0, 4).join(" | ")}`);
-  if (horizontal) addInv("/", `landing-movil · CA5 ninguna foto de mas de ${ALTO_MAX_H} px ni fuera de los ${MARGEN_H} px`, malos.alto.size === 0, `${malos.alto.size}: ${[...malos.alto].slice(0, 4).join(" | ")}`);
+  addInv("/", `landing-movil · CA8 (025) ninguna foto sale por los lados${horizontal ? ` (${MARGEN_H} px)` : ""}`, malos.fuera.size === 0, `${malos.fuera.size}: ${[...malos.fuera].slice(0, 4).join(" | ")}`);
+  addInv("/", `landing-movil · CA8 (025) de ${VISIBLES_MIN} a ${VISIBLES_MAX} fotos a la vez`, malos.visibles.size === 0, [...malos.visibles].slice(0, 6).join(" | "));
+  addInv("/", "landing-movil · CA8 (025) nunca tres seguidas en la misma columna", malos.columna.size === 0, [...malos.columna].slice(0, 3).join(" | "));
+  if (!horizontal) addInv("/", `landing-movil · CA7 (025) ninguna foto por encima del 40 % del ancho, al menos tres tamanos${tablet ? " (tablet)" : ""}`, malos.fraccion.size === 0 && tamanos.size >= 3, `${malos.fraccion.size} anchas: ${[...malos.fraccion].slice(0, 4).join(" | ")}; tamanos ${tamanos.size}`);
+  addInv("/", "landing-movil · CA7 (025) cada foto a la fraccion del ancho del generador (igual en cualquier perfil)", malos.escala.size === 0, [...malos.escala].slice(0, 4).join(" | "));
 
   // CA7: un iPad cargado en vertical que gira sigue sin canvas y sin errores.
   if (tablet) {
