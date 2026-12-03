@@ -3,7 +3,8 @@
 // como mucho el 40 % del ancho, al menos tres tamanos, de 8 a 14 a la vez,
 // nunca tres seguidas en la misma columna), sin numero ni CREDITS, sin GL ni
 // Lenis, scroll nativo, parallax 0,9-1,1, wordmark y descriptor a su tamaño
-// movil. Desde la 025 el panel ya no se abre al llegar al final.
+// movil. Desde la 025 el panel ya no se abre al llegar al final, y desde
+// su T3 no hay final: vueltas anadidas por debajo, con ventana (CA9 a CA11).
 //
 // Solo en modo dispositivo, y solo si el perfil es movil (la misma media
 // query que la variante `movil:`, MOVIL de ./navegacion.mjs).
@@ -65,7 +66,7 @@ async function arrastreMedido(cdp, p, x, y0, dy, pasos = 14) {
 }
 
 // En la pagina: las fotos del landing, el wordmark, el descriptor, el panel.
-function medirLanding() {
+export function medirLanding() {
   const main = [...document.querySelectorAll("main")].find((m) => getComputedStyle(m).display !== "none");
   const fotos = [...(main?.querySelectorAll(".landing-movil-foto") ?? [])]
     .filter((el) => el.getBoundingClientRect().width > 0)
@@ -75,7 +76,7 @@ function medirLanding() {
       const nw = img?.naturalWidth || +img?.getAttribute("width") || 0;
       const nh = img?.naturalHeight || +img?.getAttribute("height") || 0;
       const src = (img?.currentSrc || img?.src || "").split("url=").pop().split("&")[0].split("%2F").slice(-2).join("/").slice(0, 40);
-      return { src, l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height, nw, nh, oculta: img ? getComputedStyle(img).visibility === "hidden" : false, numero: /\d/.test(el.textContent), wu: +el.style.getPropertyValue("--w") };
+      return { k: `${el.dataset.vuelta}-${el.dataset.i}`, vuelta: +el.dataset.vuelta, i: +el.dataset.i, src, l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height, nw, nh, oculta: img ? getComputedStyle(img).visibility === "hidden" : false, numero: /\d/.test(el.textContent), wu: +el.style.getPropertyValue("--w") };
     });
   const lienzos = [...(main?.querySelectorAll("canvas") ?? [])].filter((c) => getComputedStyle(c).display !== "none" && c.getBoundingClientRect().width > 0).length;
   const h1 = [...document.querySelectorAll("h1")].find((h) => getComputedStyle(h).mixBlendMode === "difference");
@@ -104,9 +105,10 @@ function medirLanding() {
   const desc = [...document.querySelectorAll("p")].find((p) => /selected photographs/i.test(p.textContent) && getComputedStyle(p).position === "fixed");
   const db = desc?.getBoundingClientRect();
   const disparador = document.querySelector("[data-panel-disparador]");
+  const nodos = document.querySelectorAll(".landing-movil-foto").length;
   const credits = [...(main?.querySelectorAll('a[href="/credits"]') ?? [])].filter((a) => a.getBoundingClientRect().width > 0 && getComputedStyle(a).visibility !== "hidden").length;
   return {
-    credits,
+    credits, nodos, restante: document.documentElement.scrollHeight - scrollY - innerHeight,
     vw: innerWidth, vh: innerHeight, y: scrollY, fin: document.documentElement.scrollHeight - innerHeight,
     lenis: document.documentElement.classList.contains("lenis"),
     fotos, lienzos,
@@ -183,8 +185,10 @@ export async function seccionLandingMovil({ browser, BASE, CTX, log, rule, addIn
       if (Math.abs(f.w - f.wu * unidad) > Math.max(1, 0.01 * f.w)) malos.escala.add(`${f.src} ${r1(f.w)} frente a ${r1(f.wu * unidad)}`);
     }
     // CA8: nunca tres fotos seguidas (en el orden de la composicion) con el mismo borde izquierdo.
-    for (let i = 2; i < m.fotos.length; i++) {
-      const [a, b, c] = [m.fotos[i - 2], m.fotos[i - 1], m.fotos[i]];
+    // T3: el DOM va por ranuras (vuelta mod 3), no por vueltas: se ordena.
+    const enOrden = [...m.fotos].sort((a, b) => a.vuelta - b.vuelta || a.i - b.i);
+    for (let i = 2; i < enOrden.length; i++) {
+      const [a, b, c] = [enOrden[i - 2], enOrden[i - 1], enOrden[i]];
       if (Math.abs(a.l - b.l) <= 2 && Math.abs(b.l - c.l) <= 2) malos.columna.add(`${a.src}, ${b.src}, ${c.src}`);
     }
   };
@@ -203,7 +207,8 @@ export async function seccionLandingMovil({ browser, BASE, CTX, log, rule, addIn
 
   if (!cdp) {
     // webkit: geometria con scrollTo; lo tactil no se puede medir.
-    for (let y = 0; y <= m.fin; y += m.vh * PASO) {
+    // Infinito (T3): tres pantallas de cada cuatro vueltas bastan; `fin` crece.
+    for (let y = 0, j = 0; y <= m.fin && j < 60; y += m.vh * PASO, j++) {
       await p.evaluate((y) => scrollTo(0, y), y);
       await p.waitForTimeout(80);
       revisar(await p.evaluate(medirLanding));
@@ -221,26 +226,57 @@ export async function seccionLandingMovil({ browser, BASE, CTX, log, rule, addIn
     addInv("/", "landing-movil · CA8 arrastre de N px mueve scrollY N ± 2 px (pasado el umbral del dedo)", Math.abs(movido - dy) <= 2, `dedo ${r1(dy)}, scroll ${r1(movido)}`);
     revisar(m);
 
-    // Hacia abajo hasta el final: geometria en cada paso y monotonia. Desde
-    // la 025 el panel no se abre al llegar (T2: una vuelta, todavia hay final).
-    let panel = false, retrocesos = 0, quietos = 0, pasos = 0, ultimo = m.y;
-    while (quietos < 2 && pasos < 120) {
-      await arrastre(cdp, x, y0, y1);
-      pasos++;
+    // CA9 (025): 40 arrastres hacia abajo. scrollY sube siempre, nunca
+    // queda menos de una pantalla por debajo, y cada vuelta repite la
+    // primera: la foto i es la misma en todas. CA10: el DOM nunca pasa de
+    // tres vueltas. CA11: ningun frame > 50 ms en todo el recorrido, que
+    // incluye cada vuelta anadida y cada una montada y desmontada.
+    const n = new Set(m.fotos.filter((f) => f.vuelta === 0).map((f) => f.i)).size;
+    const dyLargo = Math.min(450, m.vh * 0.8);
+    const yA = m.vh * 0.9;
+    const porI = new Map();
+    const orden = new Set();
+    let panel = false, retrocesos = 0, restanteMin = Infinity, nodosMax = 0, vueltaMax = 0;
+    let ultimo = m.y;
+    const anotar = (m) => {
+      restanteMin = Math.min(restanteMin, m.restante);
+      nodosMax = Math.max(nodosMax, m.nodos);
+      for (const f of m.fotos) {
+        vueltaMax = Math.max(vueltaMax, f.vuelta);
+        const s = porI.get(f.i);
+        if (s === undefined) porI.set(f.i, f.src);
+        else if (s && f.src && s !== f.src) orden.add(`#${f.i}: ${s} / ${f.src} (vuelta ${f.vuelta})`);
+      }
+    };
+    anotar(m);
+    // Frames solo durante cada arrastre: medirLanding corre en la pagina y,
+    // a cpu x4, sus propios frames contaban como del sitio.
+    const huecos = [];
+    await p.evaluate(() => { window.__framesOn = false; });
+    await p.waitForTimeout(100); // que el bucle de rAF anterior se pare antes de abrir otro
+    for (let j = 0; j < 40; j++) {
+      await p.evaluate(frameRecorder);
+      await arrastre(cdp, x, yA, yA - dyLargo);
+      const st = await p.evaluate(() => { window.__framesOn = false; return window.__frames; });
+      for (let q = 1; q < st.length; q++) huecos.push(st[q] - st[q - 1]);
       m = await p.evaluate(medirLanding);
       if (m.panel) panel = true;
       revisar(m);
+      anotar(m);
       if (m.y < ultimo - 0.5) retrocesos++;
-      quietos = Math.abs(m.y - ultimo) < 0.5 ? quietos + 1 : 0;
       ultimo = m.y;
     }
-    const fps = frameStats(await p.evaluate(() => { window.__framesOn = false; return window.__frames; }));
-    log(`  hasta el final: ${pasos} arrastres · scrollY ${r1(m.y)} de ${r1(m.fin)} · fotos ${m.fotos.length} · frames ${JSON.stringify(fps)}${cpuOk ? ` · cpu x${cpu}` : ""}`);
+    let t = 0;
+    const fps = frameStats([0, ...huecos.map((h) => (t += h))]);
+    log(`  40 arrastres de ${r1(dyLargo)} px: scrollY ${r1(m.y)} · vuelta ${vueltaMax} · restante min ${r1(restanteMin)} · nodos max ${nodosMax} (n ${n}) · frames ${JSON.stringify(fps)}${cpuOk ? ` · cpu x${cpu}` : ""}`);
     addInv("/", "landing-movil · (025) scrollY no retrocede y el panel no se abre al bajar", retrocesos === 0 && !panel, `retrocesos ${retrocesos}, panel ${panel}`);
+    addInv("/", "landing-movil · CA9 (025) sin final: siempre al menos una pantalla por debajo, mas de dos vueltas", restanteMin >= m.vh - 0.5 && vueltaMax >= 2, `restante min ${r1(restanteMin)} (pantalla ${m.vh}), vuelta ${vueltaMax}`);
+    addInv("/", "landing-movil · CA9 (025) cada vuelta en el mismo orden", orden.size === 0 && porI.size === n, `${orden.size} distintas: ${[...orden].slice(0, 3).join(" | ")}; indices ${porI.size} de ${n}`);
+    addInv("/", "landing-movil · CA10 (025) como mucho tres vueltas en el DOM", n > 0 && nodosMax <= 3 * n, `${nodosMax} de ${3 * n}`);
 
     if (cpu > 1) {
-      if (cpuOk) addInv("/", `landing-movil · CA14 scroll sin frames > 50 ms (cpu x${cpu})`, fps && fps.long === 0, JSON.stringify(fps));
-      else noMedible.push(`landing-movil · CA14 cpu x${cpu}`);
+      if (cpuOk) addInv("/", `landing-movil · CA11 (025) sin frames > 50 ms en 40 arrastres, con las vueltas anadidas (cpu x${cpu})`, fps && fps.long === 0, JSON.stringify(fps));
+      else noMedible.push(`landing-movil · CA11 cpu x${cpu}`);
     }
 
     // CA10: parallax entre dos puntos a 200 px.
@@ -252,7 +288,9 @@ export async function seccionLandingMovil({ browser, BASE, CTX, log, rule, addIn
       await pg.waitForTimeout(100);
       const b = await pg.evaluate(medirLanding);
       const d = b.y - a.y;
-      const ratios = a.fotos.map((f, i) => (f.t - b.fotos[i].t) / d).filter((v) => Number.isFinite(v));
+      // Por clave (vuelta-indice): entre a y b puede montarse o desmontarse una vuelta.
+      const enB = new Map(b.fotos.map((f) => [f.k, f]));
+      const ratios = a.fotos.filter((f) => enB.has(f.k)).map((f) => (f.t - enB.get(f.k).t) / d).filter((v) => Number.isFinite(v));
       return { d, min: Math.min(...ratios), max: Math.max(...ratios) };
     };
     const pr = await parallax(p, cdp);

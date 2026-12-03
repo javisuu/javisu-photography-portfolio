@@ -1,9 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import type { RefObject } from "react";
+import { memo, useEffect, useRef, useState, type RefObject } from "react";
 import type { Photo } from "@/data/photos";
-import { sizesFotoMovil, type ComposicionMovil } from "./landingLayoutMovil";
+import { modoComposicion, sizesFotoMovil, unidadMovilPx, type ComposicionMovil } from "./landingLayoutMovil";
 
 // Spec 025: the landing's photos on mobile. Rendered by LandingComposition
 // inside the landing's own <main>, a sibling of the desktop photo layer, in
@@ -13,64 +13,164 @@ import { sizesFotoMovil, type ComposicionMovil } from "./landingLayoutMovil";
 //
 // Same two-wrapper anatomy as the desktop photos: the outer one is the
 // parallax's (LandingComposition's rAF loop), the inner one the entrance's.
-// Both are written imperatively; the inner one starts at `opacity: 0` in the
-// server HTML, like desktop copy 0, and the entrance reveals it.
+// Both are written imperatively; the inner one of lap 0 starts at
+// `opacity: 0` in the server HTML, like desktop copy 0, and the entrance
+// reveals it.
 //
 // No root transform/opacity/filter/isolation: it must not break the
 // wordmark's mix-blend-mode. `overflow: clip` (not hidden), as the desktop
 // layer.
+//
+// Infinite (spec 025, T3; Javi's yes to the protected area, 2026-12-02): the
+// composition is one LAP of height `alto`, and lap k is the same photos at
+// `k·alto`. Laps are only ever APPENDED: when less than two screens are left
+// below, the container grows by one lap, under what is on screen, so
+// nothing visible moves and iOS keeps its momentum (never a jump back in
+// scrollY, the plan's discarded alternative). Only the laps around the
+// viewport are mounted (`actual - 1` to `actual + 1`): every photo is
+// absolute in a container of fixed height, so unmounting a lap above
+// changes neither the height nor scrollY. `overflow-anchor: none` keeps
+// Chrome's scroll anchoring out of it as well.
+//
+// Recycled, not remounted: lap k lives in slot `k mod 3`, and photo i is the
+// same photo in every lap, so when the window moves on, React only changes
+// the `--y` of the slot's 31 nodes: no unmount, no new <img>, no decode
+// (mounting a fresh lap cost a ~67 ms frame at cpu x4). The slots render in
+// a fixed order, so no node moves in the DOM either.
+//
+// Refs: `exteriores[k·n + i]` is photo i of lap k (the parallax loop walks
+// all of them); `interiores[i]` is lap 0 only (the entrance's).
 
-export default function LandingMovil({
+/** Laps rendered by the server: the first one and the next, so the page is
+ * already longer than a screen before hydration. */
+const VUELTAS_INICIALES = 2;
+/** Append a lap when less than this many screens are left below. */
+const MARGEN_PANTALLAS = 2;
+
+// memo: LandingComposition re-renders on every counter change; these props
+// are stable (memoised composition, refs), so the up to 93 photos don't.
+export default memo(function LandingMovil({
   fotos,
   composicion,
   exteriores,
   interiores,
+  activo,
 }: {
   fotos: Photo[];
   composicion: ComposicionMovil;
   exteriores: RefObject<(HTMLDivElement | null)[]>;
   interiores: RefObject<(HTMLDivElement | null)[]>;
+  /** The landing is the current route (it stays mounted, hidden, on the rest). */
+  activo: boolean;
 }) {
-  const fondo = Math.max(composicion.alto, ...composicion.fotos.map((f) => f.y + f.h));
+  const n = fotos.length;
+  const { alto } = composicion;
+  const fondo = Math.max(alto, ...composicion.fotos.map((f) => f.y + f.h));
+  const raizRef = useRef<HTMLDivElement>(null);
+  const [vueltas, setVueltas] = useState(VUELTAS_INICIALES);
+  const [actual, setActual] = useState(0);
+  // Once lap 0 has been unmounted and comes back, the entrance is long over:
+  // it mounts visible, not at the server's opacity 0.
+  const [revelada, setRevelada] = useState(false);
+
+  useEffect(() => {
+    if (!activo || n === 0 || alto <= 0) return;
+    let pendiente = 0;
+    const medir = () => {
+      pendiente = 0;
+      const modo = modoComposicion();
+      const raiz = raizRef.current;
+      if (modo === "escritorio" || !raiz) return;
+      const vuelta = alto * unidadMovilPx(modo, window.innerWidth);
+      const arriba = raiz.getBoundingClientRect().top + window.scrollY;
+      const dentro = window.scrollY - arriba;
+      const ahora = Math.max(0, Math.floor(dentro / vuelta));
+      setActual(ahora);
+      // Lap 0 is unmounted from lap 2 on (the window starts at `actual - 1`).
+      if (ahora >= 2) setRevelada(true);
+      // Enough laps for the bottom of the viewport plus the margin.
+      const hasta = dentro + window.innerHeight * (1 + MARGEN_PANTALLAS);
+      const necesarias = Math.max(VUELTAS_INICIALES, Math.ceil(hasta / vuelta));
+      setVueltas((v) => Math.max(v, necesarias));
+    };
+    const alScroll = () => {
+      if (!pendiente) pendiente = requestAnimationFrame(medir);
+    };
+    medir();
+    window.addEventListener("scroll", alScroll, { passive: true });
+    window.addEventListener("resize", alScroll);
+    return () => {
+      window.removeEventListener("scroll", alScroll);
+      window.removeEventListener("resize", alScroll);
+      if (pendiente) cancelAnimationFrame(pendiente);
+    };
+  }, [activo, n, alto]);
+
+  const desde = Math.max(0, Math.min(actual, vueltas - 1) - 1);
+  const hastaVuelta = Math.min(vueltas - 1, actual + 1);
+  const montadas: number[] = [];
+  for (let k = desde; k <= hastaVuelta; k++) montadas.push(k);
+  // Fixed DOM order: by slot.
+  montadas.sort((a, b) => (a % 3) - (b % 3));
+
   return (
     <div
+      ref={raizRef}
       className="landing-movil relative z-10 hidden w-screen movil:block"
-      style={{ ["--alto" as string]: String(+fondo.toFixed(2)), overflowX: "clip", overflowY: "clip" }}
+      style={{
+        ["--alto" as string]: String(+((vueltas - 1) * alto + fondo).toFixed(2)),
+        overflowX: "clip",
+        overflowY: "clip",
+        overflowAnchor: "none",
+      }}
     >
-      {fotos.map((foto, i) => {
-        const c = composicion.fotos[i];
-        return (
-          <div
-            key={foto.src}
-            ref={(el) => {
-              exteriores.current[i] = el;
-            }}
-            className="landing-movil-foto absolute"
-            style={{ ["--x" as string]: String(c.x), ["--y" as string]: String(c.y), ["--w" as string]: String(c.w) }}
-          >
+      {montadas.map((k) =>
+        fotos.map((foto, i) => {
+          const c = composicion.fotos[i];
+          const plana = k * n + i;
+          return (
             <div
+              key={`${k % 3}-${foto.src}`}
               ref={(el) => {
-                interiores.current[i] = el;
+                exteriores.current[plana] = el;
               }}
-              className="landing-photo-entrance"
-              style={{ opacity: 0 }}
+              data-vuelta={k}
+              data-i={i}
+              className="landing-movil-foto absolute"
+              style={{
+                ["--x" as string]: String(c.x),
+                ["--y" as string]: String(+(k * alto + c.y).toFixed(2)),
+                ["--w" as string]: String(c.w),
+              }}
             >
-              <Image
-                src={foto.src}
-                alt={foto.title}
-                width={foto.width}
-                height={foto.height}
-                className="block h-auto w-full"
-                // The photo's own ratio, not the one the browser derives from
-                // the srcset candidate (density-corrected, rounded to whole px:
-                // 1.5 % off on a ~48 px wide portrait).
-                style={{ aspectRatio: `${foto.width} / ${foto.height}` }}
-                sizes={sizesFotoMovil(c.w)}
-              />
+              <div
+                ref={
+                  k === 0
+                    ? (el) => {
+                        interiores.current[i] = el;
+                      }
+                    : undefined
+                }
+                className="landing-photo-entrance"
+                style={{ opacity: k === 0 && !revelada ? 0 : 1 }}
+              >
+                <Image
+                  src={foto.src}
+                  alt={foto.title}
+                  width={foto.width}
+                  height={foto.height}
+                  className="block h-auto w-full"
+                  // The photo's own ratio, not the one the browser derives from
+                  // the srcset candidate (density-corrected, rounded to whole px:
+                  // 1.5 % off on a ~48 px wide portrait).
+                  style={{ aspectRatio: `${foto.width} / ${foto.height}` }}
+                  sizes={sizesFotoMovil(c.w)}
+                />
+              </div>
             </div>
-          </div>
-        );
-      })}
+          );
+        })
+      )}
     </div>
   );
-}
+});

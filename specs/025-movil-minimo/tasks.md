@@ -56,11 +56,23 @@ Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores, con su co
     - `ipad-h`: deslizar en `/albums`, el mismo fallo que en T0 y T1.
     - **Escritorio:** las 6 capturas iguales a `025-capturas-base/` (CA1). Fallos: dos CA11 de `transicion reduced` por tiempos, de la lista de T0.
     - Dos falsos fallos del diagnostico corregidos: el contador medido era el de escritorio (oculto en movil), y la proporcion de fotos de ~48 px salia de `naturalWidth`, que con `srcset` se corrige por densidad y se redondea (un fichero de 256 px da 47x85). La foto lleva ademas `aspect-ratio` con su proporcion.
-- [ ] **T3** · Infinito por vueltas con ventana
+- [x] **T3** · Infinito por vueltas con ventana
   - **Fichero(s):** `LandingMovil.tsx`, `LandingComposition.tsx` (`focalFrom` con `mod H`) y `landingMovil.mjs`.
   - **Comprobacion:**
     - CA9, CA10 y CA11 (`iphone --cpu 4`) en los cinco perfiles;
     - CA1 y CA2.
+  - **Hecho:**
+    - vueltas solo anadidas por debajo (quedan menos de 2 pantallas), ventana `actual − 1` a `actual + 1`, `overflow-anchor: none`;
+    - las vueltas se **reciclan**: la vuelta k vive en la ranura `k mod 3` y solo cambia su `--y` (montar 31 fotos nuevas costaba un frame de ~67 ms a cpu x4);
+    - el parallax movil calcula el centro desde la composicion, con una sola lectura por frame (leer cada rect tras escribir el transform anterior forzaba un layout por foto);
+    - `LandingMovil` con `memo`; el contador busca la foto mas cercana dentro de la vuelta, en circulo.
+  - **Medido el 2026-12-03.** Salidas en el scratchpad: `2026-12-03_025-t3c-<perfil>.txt` y `2026-12-03_025-t3-iphone-cpu4-prod.txt`.
+    - CA9 y CA10 en los seis perfiles: 40 arrastres hasta la vuelta 3 a 10, `scrollY` nunca retrocede, siempre al menos una pantalla por debajo, el mismo orden en cada vuelta, como mucho 93 nodos (3 × 31).
+    - CA11 sin `--cpu`: 0 o 1 frame > 50 ms (66 ms) por perfil.
+    - **CA11 a cpu x4:** con `next dev` (el servidor del diagnostico) 156 frames largos, que son del modo de desarrollo de React. Contra produccion local (`next start -p 3102` + `--url`, como la 021): **1 frame de 50,1 ms** en 40 arrastres (mediana 16,7, p95 16,8). Son tres vsync por 0,1 ms; la 021 paso con un maximo de 50,0. **Lo decide Javi:** se queda como medido o se sigue afinando.
+    - `iphone-h`: CA8 de 8 a 14 da 4–5 fotos (horizontal provisional, T4). `ipad-h`: deslizar en `/albums`, como en T0.
+    - **Escritorio:** las 6 capturas iguales a `025-capturas-base/` (CA1); solo los dos CA11 de `transicion reduced` por tiempos.
+    - El diagnostico graba los frames de CA11 solo durante cada arrastre: `medirLanding` corre en la pagina y, a cpu x4, sus frames contaban como del sitio.
 - [ ] **T4** · Telefono en horizontal
   - **Fichero(s):** `landingLayoutMovil.ts`, `globals.css`.
   - **Comprobacion:** CA13 en `iphone --horizontal`, y CA3 a CA5 en horizontal.

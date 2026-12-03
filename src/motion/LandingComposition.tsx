@@ -767,6 +767,9 @@ export default function LandingComposition({
     if (!active) return;
 
     let frame: number;
+    // Spec 025, T3: the last translate written to each mobile photo, so its
+    // centre can be computed instead of read (see below).
+    const desplazamientoMovil = new WeakMap<HTMLElement, number>();
     function update() {
       const viewportCenter = window.innerHeight / 2;
 
@@ -775,12 +778,37 @@ export default function LandingComposition({
       // by this loop — same rule as always.
       // Spec 025: on mobile, the mobile layer's photos and their own
       // depths; the desktop photos are display: none there.
-      const enMovil = modoComposicion() !== "escritorio";
-      (enMovil ? movilExteriores.current : itemRefs.current).forEach((el, flatIndex) => {
+      const modo = modoComposicion();
+      const enMovil = modo !== "escritorio";
+      // Spec 025, T3: up to three laps (93 photos) on mobile. Reading each
+      // one's rect right after writing the previous one's transform forced
+      // a layout per photo per frame (383 frames > 50 ms at cpu x4): the
+      // centre comes from the composition instead, with ONE read (the
+      // layer's top) per frame. Same result as the rect: the position at
+      // rest plus the translate already written.
+      if (enMovil) {
+        const fotosC = composicionMovil.fotos;
+        const nM = fotosC.length;
+        const els = movilExteriores.current;
+        const capa = els.find(Boolean)?.parentElement;
+        if (capa && nM) {
+          const u = unidadMovilPx(modo, window.innerWidth);
+          const capaTop = capa.getBoundingClientRect().top;
+          els.forEach((el, idx) => {
+            if (!el) return;
+            const f = fotosC[idx % nM];
+            if (!f.depth) return;
+            const previo = desplazamientoMovil.get(el) ?? 0;
+            const centro = capaTop + (Math.floor(idx / nM) * composicionMovil.alto + f.y + f.h / 2) * u + previo;
+            const t = (viewportCenter - centro) * PARALLAX_STRENGTH * f.depth;
+            desplazamientoMovil.set(el, t);
+            el.style.transform = `translateY(${t}px)`;
+          });
+        }
+      }
+      (enMovil ? [] : itemRefs.current).forEach((el, flatIndex) => {
         if (!el) return;
-        const depth = enMovil
-          ? (composicionMovil.fotos[flatIndex]?.depth ?? 0)
-          : layout[flatIndex % layout.length].placement.depth;
+        const depth = layout[flatIndex % layout.length].placement.depth;
         if (depth === 0) return;
         const rect = el.getBoundingClientRect();
         const elementCenter = rect.top + rect.height / 2;
@@ -896,11 +924,17 @@ export default function LandingComposition({
       const modo = modoComposicion();
       if (modo === "escritorio") return;
       const u = unidadMovilPx(modo, window.innerWidth);
-      const focal = (scrollPx + window.innerHeight / 2) / u;
+      // T3: every lap repeats the first, so the focal point is taken within
+      // one lap and the distance is measured around it (lap k's last photo
+      // is next to lap k+1's first).
+      const { alto } = composicionMovil;
+      if (alto <= 0) return;
+      const focal = ((((scrollPx + window.innerHeight / 2) / u) % alto) + alto) % alto;
       let mejor = 0;
       let distancia = Infinity;
       composicionMovil.fotos.forEach((f, i) => {
-        const d = Math.abs(f.y + f.h / 2 - focal);
+        const bruta = Math.abs(f.y + f.h / 2 - focal) % alto;
+        const d = Math.min(bruta, alto - bruta);
         if (d < distancia) {
           distancia = d;
           mejor = i;
@@ -1054,6 +1088,7 @@ export default function LandingComposition({
         composicion={composicionMovil}
         exteriores={movilExteriores}
         interiores={movilInteriores}
+        activo={active}
       />
 
       {/* GLSurface mirrors the <img>s above onto one full-viewport canvas
