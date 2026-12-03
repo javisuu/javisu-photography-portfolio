@@ -8,15 +8,17 @@
 // one (AlbumsCarousel.tsx, the rAF effect), rotated; the desktop one is not
 // generalised to two axes so that it stays byte-for-byte as it was (CA2).
 //
-// Geometry, in the unit u = innerWidth / 390 (Javi's 390 px frame):
-// - the open slide is H = 268u tall, a band S = 56u, the gap 6u, so one step
-//   is 62u;
-// - every slide is as wide as its cover at 268u tall, open or folded, and
-//   centred: 357u for a landscape cover, 201u for a portrait one. The photo
-//   never changes size; a band is a 56u window onto it (answer 8, «narrower
-//   bands»);
-// - the open slide rests centred in the strip zone, which runs from the
-//   bottom of the menu icon (spec 025) to the top of the info block, measured in the DOM.
+// Geometry, in the unit u = innerWidth / 390 (Javi's 390 px frame).
+// Amendment 2 (Javi, 2026-12-03, «que el carousel ocupe toda la pantalla»):
+// - the strip fills the whole screen, top to bottom and edge to edge: no
+//   zone between the menu icon and the info block any more;
+// - the open slide is H = 292.5u tall (every cover is 4:3 or 3:4, so a
+//   landscape one is exactly 390u wide; a portrait one 219.4u, centred), a
+//   band S = 56u and 390u wide, the gap 6u, so one step is 62u;
+// - the info block (title, place, counter) is a 78u strip right under the
+//   open photo and moves with it: the open slide's footprint is H + 78u;
+// - every band carries its album's name and number on the right;
+// - at rest, the open slide plus its info block is centred in the screen.
 //
 // Only mounted on the mobile path (CarruselAlbumes.tsx), never on the server,
 // so it may read `window` from its first render.
@@ -52,17 +54,16 @@ import type { FirstPhoto } from "./albumTransition/store";
 type AlbumWithCover = Omit<Album, "cover"> & { cover: Photo; firstPhoto: FirstPhoto };
 
 // In units of u.
-const OPEN_U = 268;
+const OPEN_U = 292.5;
+// The info block under the open photo (amendment 2): 78u, then the gap.
+const INFO_U = 78;
 const BAND_U = 56;
 const GAP_U = 6;
 const STEP_U = BAND_U + GAP_U;
-// Space between the clipping box of the strip and what's around it (the
-// zone's own edges): bands never touch the menu icon or the info block.
-const CLIP_INSET_U = 12;
-// The info block (Javi's frame: 16 px side margins); its distance to the
-// bottom bar.
+// Side margin of the info block's text and of each band's label.
 const SIDE_U = 16;
-const INFO_BOTTOM_U = 24;
+// Where the title starts under the photo (Javi's frame: glyphs ~18u down).
+const INFO_TOP_U = 12;
 // The desktop step (S + GAP in carouselGeometry.ts): every desktop constant
 // in px per reference frame is scaled by STEP / DESKTOP_STEP, so the same
 // gesture in proportion gives the same physics (plan, section 3).
@@ -102,12 +103,8 @@ function unitFor(): number {
 }
 
 function firstGeo(): Geo {
-  const u = unitFor();
-  // A guess for the first render, corrected before the first paint
-  // (useLayoutEffect below): 53 px of the menu icon's row (spec 025, no
-  // bottom bar any more) and about 58 px of info block.
-  const zoneTop = 53;
-  return { u, vw: window.innerWidth, zoneTop, zoneH: Math.max(0, window.innerHeight - 58 - INFO_BOTTOM_U * u - zoneTop) };
+  // The whole screen (amendment 2); measured again before the first paint.
+  return { u: unitFor(), vw: window.innerWidth, zoneTop: 0, zoneH: window.innerHeight };
 }
 
 function naturalWidth(cover: Pick<Photo, "width" | "height">, u: number) {
@@ -118,7 +115,9 @@ function slotsPerSide(zoneH: number, u: number) {
   return Math.ceil((zoneH + 2 * BAND_U * u) / (STEP_U * u)) + 2;
 }
 
-type SlideFrame = { height: number; y: number };
+// `height`: the photo frame's visible height; `y`: the top of the slide's
+// footprint, which is the photo plus, as it opens, the info block's room.
+type SlideFrame = { height: number; y: number; open: number };
 
 // computeFrame of AlbumsCarousel.tsx, in y: every slide's centre is a
 // function of the strip position and of how open each slide is, so a
@@ -134,7 +133,7 @@ function computeFrame(
 ): Map<number, SlideFrame> {
   const band = BAND_U * u;
   const step = STEP_U * u;
-  const extraOf = (absIndex: number) => (OPEN_U * u - band) * (openness.get(absIndex) ?? 0);
+  const extraOf = (absIndex: number) => ((OPEN_U + INFO_U) * u - band) * (openness.get(absIndex) ?? 0);
   let extraAbove = 0;
   let extraBelow = 0;
   for (const [absIndex] of openness) {
@@ -150,8 +149,9 @@ function computeFrame(
   for (let k = 0; k < extras.length; k++) {
     extraBelow -= extras[k];
     const centre = zoneH / 2 + (lo + k - activeIdx) * step + (extraAbove - extraBelow) / 2;
-    const height = band + extras[k];
-    result.set(lo + k, { height, y: centre - height / 2 });
+    const open = openness.get(lo + k) ?? 0;
+    const height = band + (OPEN_U * u - band) * open;
+    result.set(lo + k, { height, y: centre - (band + extras[k]) / 2, open });
     extraAbove += extras[k];
   }
   return result;
@@ -181,7 +181,8 @@ function driftPxFor(absIndex: number, activeIdx: number, frameHeight: number, u:
 // for them nothing changes.
 function bandWidthFor(albums: AlbumWithCover[], u: number, vw: number) {
   const widest = Math.max(...albums.map((a) => naturalWidth(a.cover, u)));
-  return Math.min(widest, vw - 2 * SIDE_U * u);
+  // Edge to edge (amendment 2).
+  return Math.min(widest, vw);
 }
 function visibleWidthFor(width: number, bandW: number, height: number, u: number) {
   const openness = clamp((height - BAND_U * u) / ((OPEN_U - BAND_U) * u), 0, 1);
@@ -392,6 +393,7 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
   const imageRefs = useRef(new Map<number, HTMLImageElement>());
   const panelRefs = useRef(new Map<number, HTMLDivElement>());
   const writtenRef = useRef(new Map<number, WrittenStyle>());
+  const labelRefs = useRef(new Map<number, HTMLDivElement>());
   const opennessRef = useRef(new Map<number, number>());
   const opennessVelocityRef = useRef(new Map<number, number>());
   const imageAnchorDirRef = useRef(new Map<number, number>());
@@ -403,18 +405,14 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
   const initialFrame = computeFrame(activeIdx, new Map([[activeIdx, 1]]), lo, hi, geo.zoneH, geo.u);
   const activeAlbum = albums[mod(activeIdx, albums.length)];
 
-  // The strip zone, measured in the DOM: from the bottom of the menu icon
-  // (spec 025; `← Suquia` is hidden on mobile now) to the top of the info
-  // block. Again on every resize, including the visual viewport's (Safari's
-  // bars, M10).
+  // The strip zone: the whole root, i.e. the whole screen (amendment 2).
+  // Measured again on every resize, including the visual viewport's
+  // (Safari's bars, M10).
   const measure = useCallback(() => {
     const root = rootRef.current;
-    const info = infoRef.current;
-    if (!root || !info) return;
-    const rootRect = root.getBoundingClientRect();
-    const menu = document.querySelector<HTMLElement>("[data-menu-movil]");
-    const zoneTop = menu ? Math.max(0, menu.getBoundingClientRect().bottom - rootRect.top) : 0;
-    const zoneH = Math.max(0, rootRect.height - info.offsetHeight - zoneTop);
+    if (!root) return;
+    const zoneTop = 0;
+    const zoneH = root.getBoundingClientRect().height;
     const next: Geo = { u: unitFor(), vw: window.innerWidth, zoneTop, zoneH };
     const prev = geoRef.current;
     if (prev.u === next.u && prev.vw === next.vw && prev.zoneTop === next.zoneTop && prev.zoneH === next.zoneH) return;
@@ -629,7 +627,27 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
       }
       const bandW = bandWidthFor(albums, u, vw);
       const frame = computeFrame(activeIdxRef.current, opennessRef.current, frameLo, frameHi, zoneH, u);
-      frame.forEach(({ height, y }, absIndex) => {
+      // Amendment 2: the info block hangs under the active slide's photo and
+      // fades with how open it is; slides paint over it while it is short
+      // of room (it sits before them in the DOM).
+      const activeFrame = frame.get(activeIdxRef.current);
+      const infoEl = infoRef.current;
+      if (infoEl && activeFrame) {
+        const infoTransform = `translateY(${activeFrame.y + activeFrame.height}px)`;
+        if (infoEl.style.transform !== infoTransform) infoEl.style.transform = infoTransform;
+        const infoOpacity = (activeFrame.open ** 2).toFixed(3);
+        if (infoEl.style.opacity !== infoOpacity) infoEl.style.opacity = infoOpacity;
+      }
+      frame.forEach(({ height, y, open }, absIndex) => {
+        // Each band's name and number, centred on its visible height, gone
+        // as it opens (the open slide's title is in the info block).
+        const labelEl = labelRefs.current.get(absIndex);
+        if (labelEl) {
+          const labelTransform = `translateY(${y + height / 2 - band / 2}px)`;
+          if (labelEl.style.transform !== labelTransform) labelEl.style.transform = labelTransform;
+          const labelOpacity = clamp(1 - 3 * open, 0, 1).toFixed(3);
+          if (labelEl.style.opacity !== labelOpacity) labelEl.style.opacity = labelOpacity;
+        }
         let written = writtenRef.current.get(absIndex);
         if (!written) {
           written = {};
@@ -757,7 +775,7 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
   }, [albums]);
 
   const { u, vw, zoneTop, zoneH } = geo;
-  const clipInset = CLIP_INSET_U * u;
+  const activeInit = initialFrame.get(activeIdx)!;
   const slideIndices = Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
 
   return (
@@ -772,12 +790,35 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
       >
-        <div className="absolute inset-x-0 overflow-hidden" style={{ top: clipInset, bottom: clipInset }}>
-          <div
-            ref={rowRef}
-            className="absolute inset-x-0"
-            style={{ top: -clipInset, height: zoneH, willChange: "transform" }}
-          >
+        <div className="absolute inset-0 overflow-hidden">
+          <div ref={rowRef} className="absolute inset-x-0 top-0" style={{ height: zoneH, willChange: "transform" }}>
+            {/* The info block (amendment 2): under the open photo, moving
+                with it; only its text changes with the album. Before the
+                slides in the DOM, so they paint over it. */}
+            <div
+              ref={infoRef}
+              data-tira-info=""
+              className="absolute left-0 top-0 flex w-full items-start justify-between"
+              style={{
+                height: INFO_U * u,
+                paddingLeft: SIDE_U * u,
+                paddingRight: SIDE_U * u,
+                paddingTop: INFO_TOP_U * u,
+                transform: `translateY(${activeInit.y + activeInit.height}px)`,
+              }}
+            >
+              <div className="flex flex-col gap-[6px]">
+                <p data-tira-titulo="" className="font-serif text-[30px] font-medium leading-[34px] text-[#111]">
+                  {activeAlbum.title}
+                </p>
+                <p data-tira-lugar="" className="text-[12px] uppercase tracking-[0.18em] text-[#888]">
+                  {activeAlbum.location} — {activeAlbum.year}
+                </p>
+              </div>
+              <span data-tira-contador="" className="pt-[10px] text-[14px] tabular-nums text-[#666]">
+                {String(mod(activeIdx, albums.length) + 1).padStart(2, "0")} / {String(albums.length).padStart(2, "0")}
+              </span>
+            </div>
             {slideIndices.map((absIndex) => {
               const album = albums[mod(absIndex, albums.length)];
               const init = initialFrame.get(absIndex)!;
@@ -806,29 +847,36 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
                 />
               );
             })}
+            {/* Amendment 2: each band's name and number, on the right, after
+                the slides so they paint on the bands. Placed by the loop. */}
+            {slideIndices.map((absIndex) => {
+              const album = albums[mod(absIndex, albums.length)];
+              const init = initialFrame.get(absIndex)!;
+              return (
+                <div
+                  key={`nombre-${absIndex}`}
+                  ref={(el) => {
+                    if (el) labelRefs.current.set(absIndex, el);
+                    else labelRefs.current.delete(absIndex);
+                  }}
+                  data-tira-nombre={album.slug}
+                  aria-hidden
+                  className="pointer-events-none absolute left-0 top-0 flex w-full items-center justify-end"
+                  style={{
+                    height: BAND_U * u,
+                    paddingRight: SIDE_U * u,
+                    gap: SIDE_U * u,
+                    transform: `translateY(${init.y + init.height / 2 - (BAND_U * u) / 2}px)`,
+                    opacity: clamp(1 - 3 * init.open, 0, 1),
+                  }}
+                >
+                  <span className="text-[12px] font-medium uppercase tracking-[0.18em] text-white">{album.title}</span>
+                  <span className="text-[12px] tabular-nums text-[#888]">{String(mod(absIndex, albums.length) + 1).padStart(2, "0")}</span>
+                </div>
+              );
+            })}
           </div>
         </div>
-      </div>
-
-      {/* The info block (Javi's frame, n_aa), fixed under the strip (answer
-          5): only its text changes with the album. */}
-      <div
-        ref={infoRef}
-        data-tira-info=""
-        className="flex items-start justify-between"
-        style={{ paddingLeft: SIDE_U * u, paddingRight: SIDE_U * u, paddingBottom: INFO_BOTTOM_U * u }}
-      >
-        <div className="flex flex-col gap-[6px]">
-          <p data-tira-titulo="" className="font-serif text-[30px] font-medium leading-[34px] text-[#111]">
-            {activeAlbum.title}
-          </p>
-          <p data-tira-lugar="" className="text-[12px] uppercase tracking-[0.18em] text-[#888]">
-            {activeAlbum.location} — {activeAlbum.year}
-          </p>
-        </div>
-        <span data-tira-contador="" className="pt-[10px] text-[14px] tabular-nums text-[#666]">
-          {String(mod(activeIdx, albums.length) + 1).padStart(2, "0")} / {String(albums.length).padStart(2, "0")}
-        </span>
       </div>
     </div>
   );

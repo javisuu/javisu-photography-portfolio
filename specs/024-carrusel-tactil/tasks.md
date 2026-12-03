@@ -45,6 +45,21 @@ Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores, con su co
     - **CA10:** circular, 4 pasos arriba y 4 abajo vuelven a America. Encima de America asoma NY.
     - **«Deslizar cambia de album»** (`diagnostico.mjs`): en vertical sobre la tira, con el indice absoluto de `window.__tira` (con 4 albumes circulares, varios pasos podrian volver al mismo numero). Ok en los cinco perfiles moviles, tambien con reduced motion, M8 en el `ipad` vertical incluido. `ipad-h`, con el carrusel de escritorio, sigue con sus 10 fallos de T0.
     - **Pendiente:** la sensacion del gesto, en el iPhone de Javi.
+- [x] **Enmienda 2** · Tira a pantalla completa (Javi, 2026-12-03, canvas «Albumes A a pantalla completa · 3 · nombre en cada banda»)
+  - Fichero(s): `TiraAlbumesMovil.tsx`, `MenuMovil.tsx` (`+` blanco en `/albums`), `carruselMovil.mjs` (CA5, CA6 y CA7 con la geometria nueva; color del menu), `spec.md` (enmienda 2)
+  - **Hecho:**
+    - la zona de la tira es la pantalla entera;
+    - las bandas van de borde a borde;
+    - la abierta mide 292,5u de alto y el bloque de informacion (78u) va debajo y se mueve con ella;
+    - cada banda lleva su nombre y su numero, que se apagan al abrirse;
+    - el `+` es blanco en `/albums`.
+  - **Medido el 2026-12-03**, con build y sin `npm run dev`. Salidas en el scratchpad: `2026-12-03_024-e2-<perfil>.txt`, y `-e2b-` para la segunda pasada de `ipad` y escritorio.
+    - `iphone` 211/211 e `iphone-h` 201/201.
+    - `iphone-max`, `ipad-mini` e `ipad`: solo el CA9 por tiempos (fundido reduced de 233–250 ms, despliegue de 556–614 ms), la familia de T0 de la 025.
+    - En el `ipad`, la enmienda 1 dio 9 frames intermedios en la primera pasada, con 44 grabados frente a ~85 de los demas perfiles. En la segunda, 13 de 52: ok.
+    - `ipad-h`: deslizar en `/albums` y E2, como en T0.
+    - **Escritorio:** las 6 capturas iguales a `025-capturas-base/` en las dos pasadas. Todos los fallos repetidos estan en la lista de tiempos de T0 de la 025: `transicion` CA8b/CA13/CA11 reduced y B10. CA5b ya fallaba en T0 y T1 de la 025. CA3, CA4 y `ny` salieron solo en la primera pasada.
+    - **Por mirar en el iPhone:** al deslizar, la etiqueta de la banda de arriba pasa bajo el `+`; en reposo no se tocan.
 - [ ] **T3** · Transicion de ida en movil
   - Fichero(s): `flight.ts`, `store.ts` si hace falta, `TiraAlbumesMovil.tsx`, `carruselMovil.mjs` (CA11), `albumMovil.mjs` (CA9 de la 023)
   - Comprobacion: CA11, y CA9 de `album-movil`, en los cinco perfiles; CA3 en escritorio.

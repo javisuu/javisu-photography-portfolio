@@ -152,3 +152,25 @@ Sustituye la respuesta 8 y la frase de CA5 sobre el ancho de las bandas.
 **CA5, en su lugar:** bandas de 56u de alto y del ancho de banda, centradas, con la `<img>` a la escala `ancho de banda / ancho natural` (1 en las apaisadas, ± 0,5 px). La abierta, como estaba.
 
 **Comprobacion nueva** (`carrusel-movil`): al abrir una vertical, su ancho pasa de la banda al natural en al menos 10 frames intermedios, sin volver a crecer y sin un salto de mas de un cuarto del recorrido entre dos frames. Medido en el `iphone` (dev): Norte de 357,3 a 201 px en 23 frames, paso mayor 17,6 px.
+
+## Enmienda 2 · Tira a pantalla completa (Javi, 2026-12-03)
+
+> «me gusta este diseño para el carrousel, pero lo de suquia habría que quitarlo y el + habría que hacerlo visible, el objetivo es que el carousel ocupe toda la pantalla»
+
+Lienzo: «Álbumes A a pantalla completa · 3 · nombre en cada banda» (390 × 844, PNG de Javi; medido por columnas de pixeles el 2026-12-03). `← Suquia` ya no existe desde la spec 025 (T1). Respuestas del mismo dia: el `+` blanco en `/albums` y el bloque de informacion pegado a la foto abierta.
+
+Sustituye la geometria de CA5, CA6 y CA7 en vertical. La fisica, los gestos, el orden circular y la enmienda 1 (bandas del mismo ancho, la vertical pierde ancho al abrirse) no cambian.
+
+- **Toda la pantalla:** la tira va de `top` 0 al fondo del viewport, sin margenes. Ya no hay zona entre el icono del menu y el bloque de informacion.
+- **A todo el ancho:** las bandas miden 390u de ancho (borde a borde), 56u de alto y 6u de hueco. La lamina abierta mide 390u × 292,5u con portada apaisada (la de 4:3; antes 357,3u × 268u, todo escalado por 390 / 357,3), y 219,4u de ancho, centrada, con portada vertical.
+- **Bloque de informacion pegado a la foto:** una franja `#FAFAFA` de 78u bajo la lamina abierta, y despues el hueco de 6u hasta la banda siguiente (84u en el lienzo, de la foto a la banda). Se mueve con la lamina abierta; al cambiar de album cambia su texto, como hoy. Titulo 30/34 px peso 500 a 16u de la izquierda, contador `NN / 04` a 16u de la derecha, lugar debajo del titulo; tamaños y colores de CA6.
+- **En reposo,** lamina abierta mas bloque, centrados en el alto del viewport (en el lienzo: 241 a 618, centro 430 de 844, ± 8).
+- **Nombre en cada banda:** el del album en mayusculas, 12 px, 0.18em, blanco, alineado a la derecha, y su numero `NN` en 12 px `#888888` a 16u del borde derecho. Centrados en el alto de la banda. La lamina abierta no lo lleva (su titulo esta en el bloque).
+- **El `+` del menu, blanco en `/albums`** (en reposo siempre queda sobre bandas). En el resto de rutas sigue `#111111`.
+- **Telefono en horizontal (T5):** fuera de esta enmienda.
+
+**Criterios, en su lugar** (`carrusel-movil`, perfiles en vertical):
+- **CA5:** bandas de 390u × 56u desde x 0 (± 0,5 px), hueco de 6u; abierta de 292,5u de alto, 390u de ancho apaisada y 219,4u vertical centrada; la `<img>` abierta entera (desviacion < 1 %).
+- **CA6:** el bloque de informacion empieza en el borde inferior de la lamina abierta (± 1 px), mide 78u y se mueve con ella; textos como estaban. Cada banda lleva el nombre y el numero de su album, dentro de la banda.
+- **CA7:** la primera lamina visible empieza en `top` ≤ 0 y la ultima acaba en ≥ `innerHeight`: sin franja blanca arriba ni abajo. Sin scroll nativo, tambien con 80 px menos de alto.
+- **CA nuevo:** el `+` del menu en `/albums` con `color` blanco; en `/` y en un album, `rgb(17, 17, 17)`.

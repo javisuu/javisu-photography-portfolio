@@ -8,7 +8,8 @@
 // Las medidas del lienzo son a 390 px de ancho y se escalan por la unidad de
 // la tira, u (window.__tira.estado.u: ancho / 390 en vertical); la tipografia
 // no. En horizontal (movil-h) las medidas de CA5 y CA6 llegan con la enmienda
-// de T5: hasta entonces se mide CA7.
+// de T5: hasta entonces se mide CA7. Desde la enmienda 2 (2026-12-03), la tira
+// es de pantalla completa: CA5 a CA7 miden esa geometria.
 //
 // Lee la tira por atributos `data-*` que no cambian nada visible:
 // data-tira, data-tira-lamina=<slug>, data-tira-abierta, data-tira-panel,
@@ -19,7 +20,9 @@ import { MOVIL, MOVIL_H } from "./navegacion.mjs";
 import { touchSwipe } from "./dispositivo.mjs";
 
 const LIENZO = 390;
-const ABIERTA = 268, BANDA = 56, HUECO = 6, MARGEN = 16;
+// Enmienda 2 de la 024 (Javi, 2026-12-03): pantalla completa, de borde a
+// borde. Abierta de 292,5u (390u con portada 4:3), bloque de 78u bajo ella.
+const ABIERTA = 292.5, BANDA = 56, HUECO = 6, INFO = 78;
 const ESPERA = 3000;
 const ESPERA_CAMBIO = 1500;
 const RECORTE_SAFARI = 80;
@@ -67,6 +70,8 @@ async function medir(p) {
       recorte: caja(fila?.parentElement), laminas,
       suquia: caja(suquia), barra: caja(barra),
       info: caja(tira?.querySelector("[data-tira-info]")),
+      nombres: tira ? [...tira.querySelectorAll("[data-tira-nombre]")].map((n) => ({ slug: n.getAttribute("data-tira-nombre"), caja: caja(n), op: parseFloat(getComputedStyle(n).opacity), texto: n.textContent.trim().replace(/\s+/g, " "), spans: [...n.children].map((c) => ({ caja: caja(c), color: getComputedStyle(c).color, fs: parseFloat(getComputedStyle(c).fontSize), tt: getComputedStyle(c).textTransform })) })) : [],
+      menuColor: (() => { const b = [...document.querySelectorAll("[data-menu-movil]")].find(vis); return b ? getComputedStyle(b).color : null; })(),
       titulo: texto(tira?.querySelector("[data-tira-titulo]")),
       lugar: texto(tira?.querySelector("[data-tira-lugar]")),
       contador: texto(tira?.querySelector("[data-tira-contador]")),
@@ -84,19 +89,22 @@ function ca5(m, u) {
   const errores = [];
   const ab = m.laminas.find((l) => l.abierta);
   if (!ab) return [`sin lamina abierta`];
-  const zona = m.suquia && m.info ? (m.suquia.b + m.info.t) / 2 : null;
+  // Enmienda 2: la abierta mas su bloque, centradas en la tira (la pantalla).
+  const zona = m.recorte ? (m.recorte.t + m.recorte.b) / 2 : null;
   const ancho = (l) => ABIERTA * u * l.ratio;
   const c = ab.caja;
   if (!cerca(c.h, ABIERTA * u)) errores.push(`${ab.slug} abierta alto ${r1(c.h)} (${r1(ABIERTA * u)})`);
   if (!cerca(c.w, ancho(ab))) errores.push(`${ab.slug} abierta ancho ${r1(c.w)} (${r1(ancho(ab))})`);
-  if (!cerca((c.t + c.b) / 2, zona)) errores.push(`${ab.slug} centro y ${r1((c.t + c.b) / 2)} (zona ${r1(zona)})`);
+  const centro = c.t + ((ABIERTA + INFO) * u) / 2;
+  if (!cerca(centro, zona)) errores.push(`${ab.slug} centro y de abierta + bloque ${r1(centro)} (pantalla ${r1(zona)})`);
   const desvio = Math.abs(ab.img.w / ab.img.h - ab.ratio) / ab.ratio;
   if (desvio >= 0.01 || !cerca(ab.img.w, c.w, TOL_IMG) || !cerca(ab.img.h, c.h, TOL_IMG)) errores.push(`${ab.slug} abierta recortada (img ${r1(ab.img.w)}x${r1(ab.img.h)}, desvio ${r1(desvio * 100)} %)`);
   // Enmienda 1 (Javi, 2026-12-01): todas las bandas tienen el ancho de la
   // portada mas ancha abierta (las apaisadas), con la foto escalada sin
   // deformar hasta ese ancho; abierta, cada lamina tiene el ancho natural de
   // su portada.
-  const anchoBanda = Math.min(Math.max(...m.laminas.map(ancho)), m.vw - 2 * MARGEN * u);
+  // Enmienda 2: de borde a borde.
+  const anchoBanda = Math.min(Math.max(...m.laminas.map(ancho)), m.vw);
   const vs = visibles(m);
   for (const l of vs) {
     const lc = l.caja;
@@ -111,15 +119,29 @@ function ca5(m, u) {
     if (!l.panel || l.panel.color !== "rgb(17, 17, 17)" || !cerca(l.panel.opacidad, 0.9, 0.01) || !l.panel.grano) errores.push(`${l.slug} velo ${JSON.stringify(l.panel)}`);
   }
   for (let i = 1; i < vs.length; i++) {
+    // Bajo la abierta, su bloque de informacion y despues el hueco.
     const hueco = vs[i].caja.t - vs[i - 1].caja.b;
-    if (!cerca(hueco, HUECO * u)) errores.push(`hueco ${vs[i - 1].slug}->${vs[i].slug} ${r1(hueco)} (${r1(HUECO * u)})`);
+    const esperado = (vs[i - 1].abierta ? INFO + HUECO : HUECO) * u;
+    if (!cerca(hueco, esperado)) errores.push(`hueco ${vs[i - 1].slug}->${vs[i].slug} ${r1(hueco)} (${r1(esperado)})`);
   }
   return errores;
 }
 
 // CA6 en una medida: tipografia del bloque y que nada lo cruce.
-function ca6(m) {
+function ca6(m, u) {
   const errores = [];
+  // Enmienda 2: el bloque cuelga de la abierta y mide 78u.
+  const ab = m.laminas.find((l) => l.abierta);
+  if (!ab || !m.info || !cerca(m.info.t, ab.caja.b) || !cerca(m.info.h, INFO * u)) errores.push(`bloque ${r1(m.info?.t)}..${r1(m.info?.b)} frente a la abierta, que acaba en ${r1(ab?.caja.b)} (alto ${r1(INFO * u)})`);
+  // Cada banda visible lleva su nombre y su numero, dentro de ella.
+  for (const v of visibles(m).filter((l) => !l.abierta)) {
+    const cy = (v.caja.t + v.caja.b) / 2;
+    const n = m.nombres.find((x) => x.slug === v.slug && cerca((x.caja.t + x.caja.b) / 2, cy));
+    if (!n || n.op < 0.99) { errores.push(`${v.slug}: sin nombre en la banda (${r1(cy)})`); continue; }
+    const [nom, num] = n.spans;
+    if (!nom || !num || nom.caja.r > v.caja.r + 0.5 || num.caja.r > v.caja.r + 0.5 || nom.caja.t < v.caja.t - 0.5 || nom.caja.b > v.caja.b + 0.5) errores.push(`${v.slug}: nombre fuera de la banda`);
+    if (nom && (nom.color !== "rgb(255, 255, 255)" || nom.tt !== "uppercase" || !cerca(nom.fs, 12, TOL_FS))) errores.push(`${v.slug}: nombre ${nom.fs}px ${nom.tt} ${nom.color}`);
+  }
   const { titulo: t, lugar: l, contador: c } = m;
   if (!t || !l || !c) return ["bloque de informacion incompleto"];
   if (!cerca(t.fs, 30, TOL_FS) || t.lh !== "34px" || t.peso !== "500") errores.push(`titulo ${t.fs}/${t.lh} ${t.peso}`);
@@ -130,7 +152,6 @@ function ca6(m) {
   for (const [nombre, x] of [["titulo", t], ["lugar", l], ["contador", c]]) {
     for (const v of trozos) if (corta(x.caja, v.caja)) errores.push(`${nombre} cruza ${v.slug}`);
     if (corta(x.caja, m.barra)) errores.push(`${nombre} cruza la barra`);
-    if (corta(x.caja, m.suquia)) errores.push(`${nombre} cruza el menu`);
   }
   return errores;
 }
@@ -141,8 +162,10 @@ function ca7(m) {
   const ab = m.laminas.find((l) => l.abierta);
   if (m.barra) errores.push(`barra visible en /albums`);
   if (!m.info || m.info.b > m.vvh + 0.5) errores.push(`bloque ${r1(m.info?.b)} bajo el viewport ${r1(m.vvh)}`);
-  if (!ab || !m.recorte || ab.caja.t < m.recorte.t - 0.5 || ab.caja.b > m.recorte.b + 0.5) errores.push(`abierta ${r1(ab?.caja.t)}..${r1(ab?.caja.b)} fuera de la zona ${r1(m.recorte?.t)}..${r1(m.recorte?.b)}`);
-  if (!m.suquia || (m.recorte && m.recorte.t < m.suquia.b - 0.5)) errores.push(`zona sobre el menu`);
+  if (!ab || ab.caja.t < -0.5 || ab.caja.b > m.vvh + 0.5) errores.push(`abierta ${r1(ab?.caja.t)}..${r1(ab?.caja.b)} fuera del viewport`);
+  // Enmienda 2: la tira llena la pantalla, sin franja blanca arriba ni abajo.
+  const vs = visibles(m);
+  if (!vs.length || vs[0].caja.t > 0.5 || Math.max(...vs.map((v) => v.caja.b)) < m.vvh - 0.5) errores.push(`la tira no llena la pantalla: ${r1(vs[0]?.caja.t)}..${r1(Math.max(...vs.map((v) => v.caja.b)))} de ${r1(m.vvh)}`);
   const s = m.scroll;
   if (s.sh !== s.ch || s.sw !== s.cw) errores.push(`scroll ${s.sh}/${s.ch} x ${s.sw}/${s.cw}`);
   return errores;
@@ -167,7 +190,7 @@ export async function seccionCarruselMovil({ browser, BASE, CTX, log, rule, addI
     return;
   }
   const u = m0.estado.u;
-  log(`  perfil movil${horizontal ? " horizontal" : " vertical"} · ${m0.vw}x${m0.vh} · u ${r1(u)} (lienzo ${r1(m0.vw / LIENZO)}) · zona ${r1(m0.suquia?.b)}..${r1(m0.info?.t)}`);
+  log(`  perfil movil${horizontal ? " horizontal" : " vertical"} · ${m0.vw}x${m0.vh} · u ${r1(u)} (lienzo ${r1(m0.vw / LIENZO)}) · bloque ${r1(m0.info?.t)}..${r1(m0.info?.b)}`);
 
   // Las cuatro, cambiando con ArrowDown: cada portada abierta una vez.
   const medidas = [m0];
@@ -176,6 +199,11 @@ export async function seccionCarruselMovil({ browser, BASE, CTX, log, rule, addI
     await p.waitForTimeout(ESPERA_CAMBIO);
     medidas.push(await medir(p));
   }
+  // Fuera de /albums el + sigue #111111.
+  await p.goto(BASE + "/", { waitUntil: "load", timeout: 30000 }).catch(() => {});
+  await p.waitForTimeout(500);
+  const menuFuera = await p.evaluate(() => { const b = [...document.querySelectorAll("[data-menu-movil]")].find((e) => e.getBoundingClientRect().height > 0); return b ? getComputedStyle(b).color : null; }).catch(() => null);
+  addInv("/albums", "carrusel-movil · enmienda 2: el + del menu #111111 fuera de /albums (en /)", menuFuera === "rgb(17, 17, 17)", `${menuFuera}`);
   await ctx.close();
 
   for (const m of medidas) {
@@ -188,14 +216,12 @@ export async function seccionCarruselMovil({ browser, BASE, CTX, log, rule, addI
     log("  horizontal: CA5 y CA6 esperan las medidas de T5");
   } else {
     const e5 = medidas.flatMap((m) => ca5(m, u));
-    addInv("/albums", "carrusel-movil · CA5 tira en reposo (abierta 268u centrada, bandas 56u, huecos 6u, velo)", !e5.length, e5.slice(0, 6).join("; "));
-    const e6 = medidas.flatMap(ca6);
-    const cajas = medidas.map((m) => m.info);
-    const fijo = cajas.every((c) => c && c.t === cajas[0].t && c.b === cajas[0].b && c.l === cajas[0].l && c.r === cajas[0].r);
-    if (!fijo) e6.push(`el bloque se mueve: ${cajas.map((c) => `${r1(c?.t)}..${r1(c?.b)}`).join(" / ")}`);
-    addInv("/albums", "carrusel-movil · CA6 bloque de informacion fijo, tipografia y sin cruces", !e6.length, e6.slice(0, 6).join("; "));
+    addInv("/albums", "carrusel-movil · CA5 (enmienda 2) tira en reposo (abierta 292,5u, bandas 56u de borde a borde, huecos 6u, velo)", !e5.length, e5.slice(0, 6).join("; "));
+    const e6 = medidas.flatMap((m) => ca6(m, u));
+    addInv("/albums", "carrusel-movil · CA6 (enmienda 2) bloque bajo la abierta, tipografia, nombre en cada banda", !e6.length, e6.slice(0, 6).join("; "));
   }
-  addInv("/albums", "carrusel-movil · CA7 cabe en el viewport, sin scroll nativo", !ca7(m0).length, ca7(m0).join("; "));
+  addInv("/albums", "carrusel-movil · CA7 (enmienda 2) llena la pantalla, sin scroll nativo", !ca7(m0).length, ca7(m0).join("; "));
+  addInv("/albums", "carrusel-movil · enmienda 2: el + del menu blanco en /albums", m0.menuColor === "rgb(255, 255, 255)", `${m0.menuColor}`);
 
   // CA7 con el alto recortado como la barra de Safari (M10).
   const vp = CTX.viewport;
@@ -360,7 +386,7 @@ async function gestos({ browser, BASE, CTX, log, addInv }) {
   // de la banda (el ancho de las apaisadas) a su ancho natural, sin saltos.
   {
     const ratios = new Map(m0.laminas.map((l) => [l.slug, l.ratio]));
-    const anchoBanda = Math.min(Math.max(...[...ratios.values()].map((r) => ABIERTA * u * r)), m0.vw - 2 * MARGEN * u);
+    const anchoBanda = Math.min(Math.max(...[...ratios.values()].map((r) => ABIERTA * u * r)), m0.vw);
     const siguiente = () => p.evaluate(() => {
       const a = window.__tira.estado.activo;
       return document.querySelector(`[data-tira-indice="${a + 1}"]`)?.getAttribute("data-tira-lamina") ?? null;
