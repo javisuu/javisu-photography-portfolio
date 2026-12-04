@@ -87,7 +87,10 @@ Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores, con su co
 
 ## Cierre
 
-- [ ] Javi para su `npm run dev`. `node scripts/diagnostico.mjs` con build en escritorio, `--capturas-comparar` contra T0, los cinco perfiles e `ipad --horizontal`. Salidas en el scratchpad para copiar a `evidencia/`
+- [x] Javi para su `npm run dev`. `node scripts/diagnostico.mjs` con build en escritorio, `--capturas-comparar` contra T0, los cinco perfiles e `ipad --horizontal`. Salidas en el scratchpad para copiar a `evidencia/`
+  - **El codigo de cierre es el de `337c813`** (enmienda 2 de la 024, encima de T4). Su medicion, del 2026-12-03, con build y sin `npm run dev`, es la de cierre: `2026-12-03_024-e2-<perfil>.txt` y `-e2b-` (`specs/024-carrusel-tactil/tasks.md`, «Enmienda 2»). Despues solo han cambiado docs.
+    - **Escritorio:** las 6 capturas iguales a `025-capturas-base/` en las dos pasadas (CA1, CA2). Los fallos repetidos estan todos en la lista de tiempos de T0.
+    - **Moviles:** `iphone` e `iphone-h` sin fallos; `iphone-max`, `ipad-mini` e `ipad`, solo el CA9 de la 024 por tiempos; `ipad-h`, los de T0. La seccion `landing-movil` y `navegacion` sin fallos en los seis.
 - [ ] Push de la rama (Javi) y preview de Vercel. CA15: Javi en el iPhone 13 y el iPad mini
-- [ ] `CLAUDE.md` («Mobile navigation», «Mobile landing»), `docs/design-spec-v2.md` §1 y §6 y `docs/ESTADO.md` actualizados
-- [ ] Estado de `spec.md` → Implementada. Despues, la enmienda 2 de la 024 y su T3
+- [x] `CLAUDE.md` («Mobile navigation», «Mobile landing»), `docs/design-spec-v2.md` §1, §6 y changelog, y `docs/ESTADO.md` actualizados (2026-12-04)
+- [ ] Estado de `spec.md` → Implementada, cuando llegue CA15. Hasta entonces: «Implementada en emulacion». La enmienda 2 de la 024 ya esta hecha; su T3 sigue abierta

@@ -1,6 +1,6 @@
 # Spec 025 · Movil minimo: sin barra, menu y landing infinito
 
-- **Estado:** Aprobada (Javi, 2026-12-02: «vale», tras las respuestas; incluye el si al scroll infinito del landing en movil)
+- **Estado:** Implementada en emulacion (2026-12-04), con CA15 pendiente (Javi en el iPhone 13 y el iPad mini) y CA11 a CPU x4 por decidir (1 frame de 50,1 ms). Aprobada por Javi el 2026-12-02 («vale», tras las respuestas; incluye el si al scroll infinito del landing en movil)
 - **Fecha:** 2026-12-02
 - **Requiere decision de Javi:** Si (motivo: scroll infinito del landing en movil, que la spec 021 dejo finito; choca con las specs 020 y 021)
 
