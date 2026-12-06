@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { useRutaSinIdioma } from "@/i18n/hooks";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import BackToAlbums from "@/motion/albumTransition/BackToAlbums";
 import { estadoAlbum, suscribirAlbum } from "./estadoAlbum";
@@ -59,7 +59,8 @@ function useCabeceraPasada(pathname: string): boolean {
 }
 
 export default function BarraMovil() {
-  const pathname = usePathname() ?? "/";
+  // Spec 026: compared without the language prefix.
+  const pathname = useRutaSinIdioma();
   const cabeceraPasada = useCabeceraPasada(pathname);
   const album = useSyncExternalStore(suscribirAlbum, estadoAlbum, () => null);
   const slug = pathname.startsWith("/album/") ? pathname.slice("/album/".length) : null;

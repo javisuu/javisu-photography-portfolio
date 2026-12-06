@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { sinIdioma } from "@/i18n";
 import {
   useEffect,
   useLayoutEffect,
@@ -339,7 +340,9 @@ export default function LandingComposition({
   // decoded/uploaded texture) stays exactly as it was the moment we
   // last left `/`, ready to resume instantly.
   const pathname = usePathname();
-  const active = pathname === "/";
+  // Spec 026: `/` and `/es` (and `/en` on the server, before the rewrite
+  // shows through) are all the landing.
+  const active = sinIdioma(pathname) === "/";
 
   const reducedMotion = useSyncExternalStore(
     subscribeReducedMotion,

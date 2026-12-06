@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { useRutaSinIdioma } from "@/i18n/hooks";
 import { useSyncExternalStore } from "react";
 import { PANEL_ID, fijarPanel, panelAbierto, suscribirPanel } from "./panel";
 
@@ -25,7 +25,7 @@ export default function MenuMovil() {
   // Spec 024, amendment 2 (Javi, 2026-12-03: «el + habría que hacerlo
   // visible»): /albums is the strip edge to edge, so the icon always sits on
   // a dark band there. White on /albums, #111111 everywhere else.
-  const sobreTira = usePathname() === "/albums";
+  const sobreTira = useRutaSinIdioma() === "/albums";
   return (
     <button
       type="button"

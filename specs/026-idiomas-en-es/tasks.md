@@ -19,13 +19,24 @@ Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores, con su co
     - **Payload de `/`** (`next start`, el RSC que va dentro del HTML, `self.__next_f.push`): 21 662 bytes, 4399 con gzip. HTML entero: 187 172 bytes, 16 892 con gzip.
       - De referencia: `/albums` 25 711 (5366 gzip) y `/about` 24 746 (5113 gzip).
       - El umbral del plan (+15 KB) se mide contra los 21 662 bytes de `/`, con el mismo metodo.
-- [ ] **T1** · Rutas bajo `[lang]`, todo en ingles todavia
+- [x] **T1** · Rutas bajo `[lang]`, todo en ingles todavia
   - **Primero, la prueba:** con la estructura A, navegar de `/about` a `/es/albums` y de vuelta; ¿el mismo nodo `<main>` del landing y el mismo contexto GL? Si no, estructura B (plan).
   - **Prueba hecha el 2026-12-06** en un worktree aparte (`next dev`, chromium 1440×900; sin commit, el worktree ya se quito de git). Salidas: `2026-12-06_026-t1-prueba-A.txt` y `-B.txt` en el scratchpad, y el script `t1-remontaje.mjs`.
     - Recorrido: `/` → `ABOUT ME` → enlace a `/es/albums` → enlace a `/` → atras. A cada paso se mira si el `<main>` del landing y el `<canvas>` GL son los mismos nodos.
     - **A remonta el landing:** al llegar a `/es/albums` los dos son nodos nuevos, y otra vez al volver a `/`. No hay recarga (el estado de `window` sigue), pero React rehace el arbol entero por debajo de la raiz.
     - **B lo conserva:** el mismo `<main>` y el mismo `<canvas>` en los cinco pasos; solo cambia la pagina.
-    - **Va B**, como dice el plan. Su coste (CA2: `lang="es"` lo pone un script del `<head>`, no el HTML del servidor) es la enmienda menor que el plan deja a Javi: **pendiente de su ok antes de seguir con T1**.
+    - **Va B** (Javi, 2026-12-06: «ve con B»; enmienda 1 de la spec, sobre CA2).
+  - **Hecho con B:**
+    - las seis paginas bajo `src/app/[lang]/`. `[lang]/layout.tsx` solo valida el idioma (`dynamicParams = false`), y la raiz sigue fuera con el landing;
+    - `next.config.ts`: `rewrites` en `afterFiles` (sin prefijo → `/en/...`, con exclusiones explicitas) y `redirects` `/en/*` → `/*` (308);
+    - `src/i18n/index.ts` (`IDIOMAS`, `idiomaDe`, `sinIdioma`, `rutaLocal`). Los hooks (`useIdioma`, `useRutaSinIdioma`) van en `src/i18n/hooks.ts`, con `"use client"`, porque el layout de servidor importa `index.ts`;
+    - `lang` de `<html>`: un script en linea del `<head>` en la carga (`SCRIPT_LANG`, sin regex: con una regex las barras escapadas no llegaban y fallaba en cada ruta) y `LangHtml` en cada navegacion;
+    - los cuatro `usePathname` comparan con `sinIdioma`, y tambien el `popstate` de `AlbumTransitionLayer` (`window.location.pathname`).
+  - **Medido el 2026-12-06** (con build, `next start`). Salidas en el scratchpad: `2026-12-06_026-t1-<perfil>.txt`, `2026-12-06_026-t1-idioma.txt` y el script `t1-idioma.mjs`.
+    - **`curl`:** las 6 rutas con y sin `/es` → 200; `/en`, `/en/albums` y `/en/album/sol` → 308 a su ruta sin prefijo. Una foto, una mascara del atlas, `grano.png`, `robots.txt`, `favicon.ico` y `/lab/tube` → 200. `/nada`, `/es/nada` y `/fr/albums` → 404.
+    - **`t1-idioma.mjs`, las 12 rutas:** consola a 0 errores, un solo `<main>` visible, y `lang` `en` o `es` ya en el primer pintado. La navegacion `/` → `/about` → `/es/albums` conserva el `<main>` y el `<canvas>` del landing, con `lang="es"`.
+    - **CA1, escritorio:** las 6 capturas iguales a `026-capturas-base`; consola a 0; 546 de 562. Los 16 fallos estan todos en la lista de T0 (duraciones de `transicion` y B10).
+    - **`iphone`:** 211 de 211.
   - **Fichero(s):** el arbol de `src/app/` bajo `[lang]/`, `next.config.ts` (`rewrites`, `redirects`), `src/i18n/index.ts` (`sinIdioma`, `rutaLocal`, `useIdioma`), los cuatro `usePathname`.
   - **Comprobacion:**
     - CA1: capturas a 0 px y 0 fallos nuevos;

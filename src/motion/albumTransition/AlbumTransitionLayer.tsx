@@ -9,7 +9,8 @@
 // visible"), and a sibling of the landing — never an ancestor of its
 // blended <h1>.
 
-import { usePathname } from "next/navigation";
+import { sinIdioma } from "@/i18n";
+import { useRutaSinIdioma } from "@/i18n/hooks";
 import { useEffect, useRef } from "react";
 import { abortFlight, abortReturn, prepareReturn, setContainer } from "./flight";
 import { getState } from "./store";
@@ -17,7 +18,8 @@ import { getState } from "./store";
 const ALBUM_PATH = /^\/album\/([^/]+)$/;
 
 export default function AlbumTransitionLayer() {
-  const pathname = usePathname();
+  // Spec 026: the store's comparisons use the path without the language.
+  const pathname = useRutaSinIdioma();
   const pathRef = useRef(pathname);
 
   // Leaving for anywhere but the album being opened cancels the outbound
@@ -42,7 +44,7 @@ export default function AlbumTransitionLayer() {
   useEffect(() => {
     function onPopState() {
       const from = ALBUM_PATH.exec(pathRef.current ?? "");
-      if (from && window.location.pathname === "/albums") prepareReturn(decodeURIComponent(from[1]));
+      if (from && sinIdioma(window.location.pathname) === "/albums") prepareReturn(decodeURIComponent(from[1]));
     }
     window.addEventListener("popstate", onPopState, { capture: true });
     return () => window.removeEventListener("popstate", onPopState, { capture: true });

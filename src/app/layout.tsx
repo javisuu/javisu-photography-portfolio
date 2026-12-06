@@ -8,6 +8,7 @@ import BarraMovil from "@/components/movil/BarraMovil";
 import PanelMovil from "@/components/movil/PanelMovil";
 import AlbumTransitionLayer from "@/motion/albumTransition/AlbumTransitionLayer";
 import { getFeaturedPhotos, photos } from "@/data/photos";
+import LangHtml, { SCRIPT_LANG } from "@/i18n/LangHtml";
 
 const ebGaramond = EB_Garamond({
   variable: "--font-eb-garamond",
@@ -46,8 +47,19 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   const landingPhotos = getFeaturedPhotos();
 
   return (
-    <html lang="en" className={`${ebGaramond.variable} h-full antialiased`}>
+    // Spec 026, amendment 1: the root doesn't know the language (structure
+    // B), so the server sends lang="en" and SCRIPT_LANG sets "es" under /es
+    // before first paint. suppressHydrationWarning covers that one attribute.
+    <html
+      lang="en"
+      className={`${ebGaramond.variable} h-full antialiased`}
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_LANG }} />
+      </head>
       <body className="min-h-full flex flex-col">
+        <LangHtml />
         {/* Spec 025: the mobile landing uses every photo of the archive. */}
         <LandingComposition photos={landingPhotos} fotosMovil={photos} />
         {children}
