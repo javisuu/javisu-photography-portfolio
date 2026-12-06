@@ -15,6 +15,7 @@
 import { gsap } from "gsap";
 import { getImageProps } from "next/image";
 import { SLIDE_HEIGHT, naturalWidthFor } from "../carouselGeometry";
+import { idiomaDe } from "@/i18n";
 import {
   getState,
   getTarget,
@@ -48,10 +49,15 @@ const MOUNT_TIMEOUT_MS = 1500; // album page not ready by then: fade instead
 export const ALBUM_PHOTO_SIZES =
   "(pointer: coarse) and (orientation: portrait) and (max-width: 1024px) 92vw, (max-width: 768px) 90vw, 70vw";
 
+/** Spec 026: photo 1's title in the language of the current URL. */
+function tituloEnIdioma(photo: FirstPhoto): string {
+  return photo.title[idiomaDe(window.location.pathname)];
+}
+
 export function albumPhotoImgProps(photo: FirstPhoto) {
   return getImageProps({
     src: photo.src,
-    alt: photo.title,
+    alt: tituloEnIdioma(photo),
     width: photo.width,
     height: photo.height,
     sizes: ALBUM_PHOTO_SIZES,
@@ -218,7 +224,7 @@ function swapToFirstPhoto(c: SlideClone, photo: FirstPhoto) {
   if (props.sizes) c.img.sizes = props.sizes;
   if (props.srcSet) c.img.srcset = props.srcSet;
   c.img.src = props.src;
-  c.img.alt = photo.title;
+  c.img.alt = tituloEnIdioma(photo);
   writeFrame(c, c.snap.x, c.snap.y, 1, c.snap.width);
   mark("relevo-textura");
 }

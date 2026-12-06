@@ -1,7 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import EnlaceLocal from "@/i18n/EnlaceLocal";
+import Texto from "@/i18n/Texto";
 import { useRouter } from "next/navigation";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Album, Photo } from "@/data/photos";
@@ -313,7 +314,7 @@ const Slide = memo(function Slide({
           calls stopPropagation). Placed last so it sits above the
           image/panel without needing an explicit z-index. */}
       {isActive && (
-        <Link
+        <EnlaceLocal
           href={`/album/${album.slug}`}
           onClick={onSlotClick}
           onMouseEnter={() => onActiveHover(true)}
@@ -960,7 +961,7 @@ export default function AlbumsCarousel({ albums }: { albums: AlbumWithCover[] })
           style={{ "--album-rule-width": isActiveHovered ? "40px" : "0px" } as React.CSSProperties}
         />
         <p ref={descriptionRef} className="text-[13px] uppercase tracking-[0.16em]">
-          {activeAlbum.location} — {activeAlbum.year}
+          <Texto {...activeAlbum.location} /> — {activeAlbum.year}
         </p>
       </div>
 

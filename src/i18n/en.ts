@@ -1,0 +1,56 @@
+// Spec 026: the interface in English, as it was before the spec (textos.md,
+// section 4, column EN). es.ts has the same keys: tsc fails if one is
+// missing there.
+
+export const en = {
+  navAboutMe: "About Me",
+  navAlbums: "Albums",
+  navAtlas: "Atlas",
+  navCredits: "Credits",
+  descriptor: "Selected Photographs Through the Years",
+  volverSuquia: "← Suquia",
+  volverAlbums: "← Albums",
+  /** {n}: the album's number, two digits; {m}: its photo count. */
+  albumEtiqueta: "Album {n} — {m} Photos",
+  siguienteAlbum: "Next Album",
+  aboutTitulo: "About",
+  aboutContacto: "Contact",
+  instagram: "Instagram",
+  email: "Email",
+  atlasTitulo: "Atlas",
+  atlasFoto: "Photograph",
+  atlasFotos: "Photographs",
+  atlasCiudad: "City",
+  atlasCiudades: "Cities",
+  atlasPais: "Country",
+  atlasPaises: "Countries",
+  atlasExacta: "Exact location",
+  atlasAproximada: "Approximate (city)",
+  /** The OpenStreetMap credit, split around the linked name. */
+  osmAntes: "Map data © ",
+  osmNombre: "OpenStreetMap",
+  osmDespues: " contributors",
+  atlasVerTodas: "View All Photographs",
+  atlasRestablecer: "Reset View",
+  cerrar: "Close",
+  creditsAutoria: "Photography, design and development — Javier Suárez Suquía",
+  creditsTipografia: "Typeface: EB Garamond",
+  creditsHecho: "Built with Next.js, WebGL (OGL), GSAP, Lenis",
+  creditsRepositorio: "GitHub repository",
+  tituloSitio: "SUQUIA — Javier Suquia Photography",
+  tituloAbout: "About — SUQUIA",
+  tituloAtlas: "Atlas — SUQUIA",
+  tituloCredits: "Credits — SUQUIA",
+  descripcionSitio: "Photography portfolio of Javier Suquia.",
+  ariaMenu: "Menu",
+  ariaCerrarMenu: "Close menu",
+  ariaFotoAnterior: "Previous photo",
+  ariaFotoSiguiente: "Next photo",
+  ariaFotografiaAnterior: "Previous photograph",
+  ariaFotografiaSiguiente: "Next photograph",
+  ariaVisor: "Photograph viewer",
+  ariaAlbum: "Album",
+} as const;
+
+export type Clave = keyof typeof en;
+export type Diccionario = Record<Clave, string>;

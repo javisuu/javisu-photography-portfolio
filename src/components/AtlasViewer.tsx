@@ -19,7 +19,8 @@
 //   globals.css); under reduced motion it is simply there (CA8).
 
 import Image from "next/image";
-import Link from "next/link";
+import EnlaceLocal from "@/i18n/EnlaceLocal";
+import { useEnIdioma, useT } from "@/i18n/hooks";
 import { useEffect, useRef } from "react";
 import type { AtlasMark } from "@/motion/Atlas";
 
@@ -62,6 +63,8 @@ export default function AtlasViewer({
   onIndex: (index: number) => void;
   onClose: () => void;
 }) {
+  const tr = useT();
+  const enIdioma = useEnIdioma();
   const mark = marks[index];
   const many = marks.length > 1;
   const step = (d: number) => onIndex((index + d + marks.length) % marks.length);
@@ -95,7 +98,7 @@ export default function AtlasViewer({
   return (
     <aside
       data-atlas-viewer
-      aria-label="Photograph viewer"
+      aria-label={tr("ariaVisor")}
       className="atlas-viewer fixed right-0 top-0 z-30 flex h-[100dvh] flex-col border-l border-[#E6E6E6] bg-[#FAFAFA] px-6 py-6 md:px-8 md:py-8"
       style={{ width }}
     >
@@ -106,10 +109,10 @@ export default function AtlasViewer({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close"
+          aria-label={tr("cerrar")}
           className="text-[12px] uppercase tracking-[0.14em] text-[#666] hover:text-[#111]"
         >
-          Close
+          {tr("cerrar")}
         </button>
       </div>
 
@@ -122,7 +125,7 @@ export default function AtlasViewer({
           <Image
             key={mark.src}
             src={mark.src}
-            alt={mark.title}
+            alt={enIdioma(mark.title)}
             width={mark.width}
             height={mark.height}
             sizes={`${Math.round(width)}px`}
@@ -132,9 +135,9 @@ export default function AtlasViewer({
       </div>
 
       <div className="mt-6 flex shrink-0 flex-col gap-1">
-        <span className="font-serif text-[20px] italic text-[#111111]">{mark.title}</span>
+        <span className="font-serif text-[20px] italic text-[#111111]">{enIdioma(mark.title)}</span>
         <span className="text-[12px] uppercase tracking-[0.14em] text-[#666]">
-          {mark.city} · {mark.country}
+          {mark.city} · {enIdioma(mark.country)}
         </span>
         {mark.precision === "exact" && (
           <span className="text-[11px] text-[#A8A8A8]">
@@ -144,12 +147,12 @@ export default function AtlasViewer({
         <span className="text-[12px] uppercase tracking-[0.14em] text-[#A8A8A8]">
           {mark.capture.focalLength} — {mark.capture.aperture} — {mark.capture.iso}
         </span>
-        <Link
+        <EnlaceLocal
           href={`/album/${mark.album}#photo-${mark.albumPhotoIndex}`}
           className="mt-2 self-start text-[12px] uppercase tracking-[0.14em] text-[#666] hover:text-[#111]"
         >
           {mark.albumTitle} →
-        </Link>
+        </EnlaceLocal>
       </div>
 
       {many && (
@@ -158,7 +161,7 @@ export default function AtlasViewer({
             type="button"
             data-atlas-viewer-prev
             onClick={() => step(-1)}
-            aria-label="Previous photograph"
+            aria-label={tr("ariaFotografiaAnterior")}
             className="pb-4 text-[20px] leading-none text-[#666] hover:text-[#111]"
           >
             ‹
@@ -170,7 +173,7 @@ export default function AtlasViewer({
                 type="button"
                 data-atlas-viewer-thumb
                 onClick={() => onIndex(i)}
-                aria-label={m.title}
+                aria-label={enIdioma(m.title)}
                 aria-current={i === index ? "true" : undefined}
                 className="shrink-0 origin-bottom transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none"
                 style={{
@@ -196,7 +199,7 @@ export default function AtlasViewer({
             type="button"
             data-atlas-viewer-next
             onClick={() => step(1)}
-            aria-label="Next photograph"
+            aria-label={tr("ariaFotografiaSiguiente")}
             className="pb-4 text-[20px] leading-none text-[#666] hover:text-[#111]"
           >
             ›

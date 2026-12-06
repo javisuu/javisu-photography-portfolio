@@ -1,4 +1,4 @@
-import Link from "next/link";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import AlbumPhotoNav from "@/components/AlbumPhotoNav";
 import Footer from "@/components/Footer";
@@ -13,9 +13,24 @@ import {
   getPhotosByAlbum,
   photos,
 } from "@/data/photos";
+import { mapaBilingue, par, rellena } from "@/i18n";
+import EnlaceLocal from "@/i18n/EnlaceLocal";
+import { alternos, comoIdioma } from "@/i18n/metadatos";
+import Texto from "@/i18n/Texto";
 
 export function generateStaticParams() {
   return albums.map((album) => ({ slug: album.slug }));
+}
+
+// Spec 026 (CA2): the site title from the [lang] layout, plus this page's
+// two hreflang alternates.
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ lang: string; slug: string }>;
+}): Promise<Metadata> {
+  const { lang, slug } = await params;
+  return { alternates: alternos(comoIdioma(lang), `/album/${slug}`) };
 }
 
 export default async function AlbumPage({
@@ -53,7 +68,11 @@ export default async function AlbumPage({
       <div data-album-cabecera="" className="album-cabecera px-6 pb-16 pt-28 md:px-16 md:pt-40">
         <TransitionTarget name="label">
           <p className="album-etiqueta text-[13px] uppercase tracking-[0.18em] text-[#666]">
-            Album {String(album.order).padStart(2, "0")} — {albumPhotos.length} Photos
+            <Texto
+              {...mapaBilingue(par("albumEtiqueta"), (s) =>
+                rellena(s, { n: String(album.order).padStart(2, "0"), m: albumPhotos.length }),
+              )}
+            />
           </p>
         </TransitionTarget>
         <TransitionTarget name="title">
@@ -66,14 +85,14 @@ export default async function AlbumPage({
         </TransitionTarget>
         <TransitionTarget name="description">
           <p className="album-lugar mt-4 text-[14px] text-[#666]">
-            {album.location} — {album.year}
+            <Texto {...album.location} /> — {album.year}
           </p>
         </TransitionTarget>
       </div>
 
       <AlbumPhotos photos={albumPhotos} albumText={album.text} />
 
-      <Link
+      <EnlaceLocal
         href={`/album/${nextAlbum.slug}`}
         data-album-siguiente=""
         className="album-siguiente flex items-center gap-6 border-t border-[#eee] px-6 py-16 md:px-16"
@@ -100,14 +119,14 @@ export default async function AlbumPage({
         />
         <div className="album-siguiente-textos">
           <p className="album-siguiente-etiqueta text-[12px] uppercase tracking-[0.18em] text-[#888]">
-            Next Album
+            <Texto {...par("siguienteAlbum")} />
           </p>
           <p className="album-siguiente-titulo font-serif text-[24px] text-[#111]">{nextAlbum.title}</p>
           <p className="album-siguiente-lugar hidden">
-            {nextAlbum.location} — {nextAlbum.year}
+            <Texto {...nextAlbum.location} /> — {nextAlbum.year}
           </p>
         </div>
-      </Link>
+      </EnlaceLocal>
 
       <Footer />
     </main>

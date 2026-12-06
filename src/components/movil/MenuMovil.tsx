@@ -1,6 +1,6 @@
 "use client";
 
-import { useRutaSinIdioma } from "@/i18n/hooks";
+import { useRutaSinIdioma, useT } from "@/i18n/hooks";
 import { useSyncExternalStore } from "react";
 import { PANEL_ID, fijarPanel, panelAbierto, suscribirPanel } from "./panel";
 
@@ -26,10 +26,11 @@ export default function MenuMovil() {
   // visible»): /albums is the strip edge to edge, so the icon always sits on
   // a dark band there. White on /albums, #111111 everywhere else.
   const sobreTira = useRutaSinIdioma() === "/albums";
+  const tr = useT();
   return (
     <button
       type="button"
-      aria-label="Menu"
+      aria-label={tr("ariaMenu")}
       aria-controls={PANEL_ID}
       aria-expanded={abierto}
       data-menu-movil=""

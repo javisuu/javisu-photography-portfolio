@@ -16,6 +16,8 @@ import { getState, subscribe } from "./albumTransition/store";
 import GLSurface from "./GLSurface";
 import { useLenis } from "./useLenis";
 import { useEsMovil } from "@/lib/movil";
+import { useEnIdioma } from "@/i18n/hooks";
+import Texto from "@/i18n/Texto";
 
 // Much gentler than the landing (bendDepth: 1, bendRadiusMultiplier: 1.2):
 // larger radius, lower depth — worked out to be roughly a 10x weaker
@@ -95,6 +97,7 @@ export default function AlbumPhotos({
   photos: Photo[];
   albumText?: AlbumText;
 }) {
+  const enIdioma = useEnIdioma();
   // Spec 023 (Javi, 2026-11-24: «quita el gl mejor»): on the mobile path the
   // album has neither GLSurface nor Lenis — plain <img>s, native scroll, like
   // the mobile landing (spec 021). `null` until hydration settles, so on a
@@ -207,7 +210,7 @@ export default function AlbumPhotos({
               imgRefs.current[index] = el;
             }}
             src={photo.src}
-            alt={photo.title}
+            alt={enIdioma(photo.title)}
             width={photo.width}
             height={photo.height}
             className="h-auto w-auto max-h-[85vh] max-w-full"
@@ -248,13 +251,13 @@ export default function AlbumPhotos({
                 {String(photo.order).padStart(2, "0")}
               </span>
               <span data-pie="titulo" className="album-pie-titulo font-serif text-[20px] italic text-[#111111]">
-                {photo.title}
+                <Texto {...photo.title} />
               </span>
               <span className="album-pie-punto text-[14px] text-[#666666]" aria-hidden>
                 ·
               </span>
               <span data-pie="lugar" className="album-pie-lugar text-[14px] text-[#666666]">
-                {photo.place.city}, {photo.place.country}
+                {photo.place.city}, <Texto {...photo.place.country} />
               </span>
             </div>
             <span data-pie="camara" className="album-camara-escritorio text-[12px] uppercase tracking-[0.14em] text-[#A8A8A8]">
@@ -312,8 +315,8 @@ export default function AlbumPhotos({
                   <div className={`album-celda-foto md:row-start-1 ${photoCol} movil:max-w-full`}>{image}</div>
                   <div className={`album-celda-pie md:row-start-2 ${photoCol}`}>{caption}</div>
                   <div className={`album-nota flex flex-col gap-10 md:row-start-1 ${textCol} movil:self-start`}>
-                    {sideNote && <SideNote body={sideNote.body} lang={sideNote.lang} />}
-                    {photo.quote && <Quote text={photo.quote.text} lang={photo.quote.lang} />}
+                    {sideNote && <SideNote body={sideNote.body} />}
+                    {photo.quote && <Quote text={photo.quote.text} />}
                   </div>
                 </div>
               </div>
@@ -331,7 +334,7 @@ export default function AlbumPhotos({
                 {caption}
               </div>
             )}
-            {interlude && <Interlude body={interlude.body} lang={interlude.lang} />}
+            {interlude && <Interlude body={interlude.body} />}
           </Fragment>
         );
       })}

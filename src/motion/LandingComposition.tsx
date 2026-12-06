@@ -1,9 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { sinIdioma } from "@/i18n";
+import EnlaceLocal from "@/i18n/EnlaceLocal";
+import { useEnIdioma, useT } from "@/i18n/hooks";
 import {
   useEffect,
   useLayoutEffect,
@@ -343,6 +344,11 @@ export default function LandingComposition({
   // Spec 026: `/` and `/es` (and `/en` on the server, before the rewrite
   // shows through) are all the landing.
   const active = sinIdioma(pathname) === "/";
+  // Spec 026: the nav labels, the descriptor and the alts in the page's
+  // language. Text only: nothing here touches the blended <h1> or its
+  // ancestors.
+  const tr = useT();
+  const enIdioma = useEnIdioma();
 
   const reducedMotion = useSyncExternalStore(
     subscribeReducedMotion,
@@ -1054,7 +1060,7 @@ export default function LandingComposition({
                     imgRefs.current[copy * layout.length + i] = el;
                   }}
                   src={item.photo.src}
-                  alt={item.photo.title}
+                  alt={enIdioma(item.photo.title)}
                   width={item.photo.width}
                   height={item.photo.height}
                   className="block h-auto w-full"
@@ -1141,16 +1147,16 @@ export default function LandingComposition({
       {/* Spec 020: on mobile the bottom bar (BarraMovil) replaces this. */}
       <div className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between p-6 text-[13px] uppercase tracking-[0.22em] text-[#111111] md:p-10 movil:hidden">
         <nav className="pointer-events-auto flex gap-6">
-          <Link href="/about" className="hover:text-[#666]">
-            <ScrambleText text="About Me" />
-          </Link>
-          <Link href="/albums" className="hover:text-[#666]">
-            <ScrambleText text="Albums" />
-          </Link>
+          <EnlaceLocal href="/about" className="hover:text-[#666]">
+            <ScrambleText text={tr("navAboutMe")} />
+          </EnlaceLocal>
+          <EnlaceLocal href="/albums" className="hover:text-[#666]">
+            <ScrambleText text={tr("navAlbums")} />
+          </EnlaceLocal>
         </nav>
-        <Link href="/atlas" className="pointer-events-auto hover:text-[#666]">
-          <ScrambleText text="Atlas" />
-        </Link>
+        <EnlaceLocal href="/atlas" className="pointer-events-auto hover:text-[#666]">
+          <ScrambleText text={tr("navAtlas")} />
+        </EnlaceLocal>
       </div>
 
       {/* MENU was removed (it drove no overlay/state — just a label) so
@@ -1164,12 +1170,12 @@ export default function LandingComposition({
           edge. Portrait: lower third, bottom of the zone 134 px above the
           viewport bottom (bottom 174 = 134 + the 40 px the rotation adds
           below). Phone landscape: vertically centred, 47 px safe margin. */}
-      <Link
+      <EnlaceLocal
         href="/credits"
         className="fixed left-4 top-1/2 z-20 -translate-y-1/2 -rotate-90 text-[12px] uppercase tracking-[0.2em] text-[#B0B0B0] hover:text-[#666] md:left-6 movil:hidden"
       >
-        <ScrambleText text="Credits" />
-      </Link>
+        <ScrambleText text={tr("navCredits")} />
+      </EnlaceLocal>
 
       {/* Spec 025: no bottom bar on mobile any more; the counter sits on the
           home indicator's 34 px (21 px in landscape) plus 8. */}
@@ -1255,7 +1261,7 @@ export default function LandingComposition({
       <button
         type="button"
         data-panel-disparador=""
-        aria-label="Menu"
+        aria-label={tr("ariaMenu")}
         aria-haspopup="dialog"
         aria-expanded={panelOpen}
         aria-controls={PANEL_ID}
@@ -1282,7 +1288,7 @@ export default function LandingComposition({
       <p
         className="landing-descriptor pointer-events-none fixed left-1/2 z-30 -translate-x-1/2 select-none text-center text-[13px] uppercase tracking-[0.34em] text-[#888888] movil:w-[260px] movil:text-[12px] movil:leading-[18px] movil:tracking-[0.18em] movil:[text-wrap:balance] movil-h:w-auto movil-h:whitespace-nowrap movil-h:leading-[16px]"
       >
-        Selected Photographs Through the Years
+        {tr("descriptor")}
       </p>
     </main>
   );

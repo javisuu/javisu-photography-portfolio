@@ -1,18 +1,18 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { mapaBilingue, par, t } from "@/i18n";
+import EnlaceLocal from "@/i18n/EnlaceLocal";
+import { comoIdioma, metadatosDe } from "@/i18n/metadatos";
+import Texto from "@/i18n/Texto";
 import { getOrderedAlbums, getPhotosByAlbum } from "@/data/photos";
 import { atlasTour } from "@/lib/atlasTour";
 import Atlas, { type AtlasMark } from "@/motion/Atlas";
 
-export const metadata: Metadata = {
-  title: "Atlas — SUQUIA",
-  description: "A map of every place these photographs were taken.",
-  openGraph: {
-    title: "Atlas — SUQUIA",
-    description: "A map of every place these photographs were taken.",
-    type: "website",
-  },
-};
+// Spec 026: the description below has no approved Spanish yet (textos.md
+// doesn't list it), so it stays in English in both — PENDIENTE de Javi.
+export async function generateMetadata({ params }: PageProps<"/[lang]/atlas">): Promise<Metadata> {
+  const idioma = comoIdioma((await params).lang);
+  return metadatosDe(idioma, "/atlas", "tituloAtlas", "A map of every place these photographs were taken.");
+}
 
 export default function AtlasPage() {
   // Only photos with coordinates are plottable — everything else is
@@ -44,19 +44,25 @@ export default function AtlasPage() {
   const marks: AtlasMark[] = atlasTour(inAlbumOrder);
 
   // Counts computed from the data, never hardcoded.
-  const countryCount = new Set(marks.map((m) => m.country)).size;
+  const countryCount = new Set(marks.map((m) => m.country.en)).size;
   const cityCount = new Set(marks.map((m) => m.city)).size;
-  const plural = (n: number, singular: string, plural: string) => (n === 1 ? singular : plural);
+  // Spec 026: the subtitle in both languages (textos.md: «N fotografías —
+  // N ciudades — N países», singular with 1).
+  const subtitulo = mapaBilingue(par("atlasFotos"), (_, idioma) => {
+    const n = (k1: Parameters<typeof t>[1], kN: Parameters<typeof t>[1], c: number) =>
+      `${c} ${t(idioma, c === 1 ? k1 : kN)}`;
+    return `${n("atlasFoto", "atlasFotos", marks.length)} — ${n("atlasCiudad", "atlasCiudades", cityCount)} — ${n("atlasPais", "atlasPaises", countryCount)}`;
+  });
 
   return (
     <main className="flex h-screen flex-col overflow-hidden">
       <div className="absolute inset-x-0 top-0 z-20 p-6 md:p-10 movil:hidden">
-        <Link
+        <EnlaceLocal
           href="/"
           className="text-[13px] uppercase tracking-[0.18em] text-[#666] hover:text-[#111]"
         >
-          ← Suquia
-        </Link>
+          <Texto {...par("volverSuquia")} />
+        </EnlaceLocal>
       </div>
 
       <div className="shrink-0 px-6 pb-6 pt-28 md:px-16 md:pt-40">
@@ -64,12 +70,10 @@ export default function AtlasPage() {
           className="font-medium leading-none text-[#111]"
           style={{ fontSize: "clamp(40px, 8vw, 72px)" }}
         >
-          Atlas
+          <Texto {...par("atlasTitulo")} />
         </h1>
         <p className="mt-4 text-[13px] uppercase tracking-[0.18em] text-[#666]">
-          {marks.length} {plural(marks.length, "Photograph", "Photographs")} —{" "}
-          {cityCount} {plural(cityCount, "City", "Cities")} — {countryCount}{" "}
-          {plural(countryCount, "Country", "Countries")}
+          <Texto {...subtitulo} />
         </p>
       </div>
 

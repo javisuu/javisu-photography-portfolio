@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { publicarAlbum } from "@/components/movil/estadoAlbum";
+import { useT } from "@/i18n/hooks";
 
 // Tracks which photo row is nearest the viewport's vertical center via
 // IntersectionObserver (rows are marked with data-photo-index by the album
@@ -11,6 +12,7 @@ import { publicarAlbum } from "@/components/movil/estadoAlbum";
 // rather than Lenis/GSAP: this page has no smooth-scroll wiring yet
 // (that's the separate "tube-roll scroll elsewhere on the site" item).
 export default function AlbumPhotoNav({ total }: { total: number }) {
+  const tr = useT();
   const [current, setCurrent] = useState(0);
   // Persists each row's latest known intersecting state across callback
   // batches. A single IntersectionObserver callback only reports rows
@@ -98,7 +100,7 @@ export default function AlbumPhotoNav({ total }: { total: number }) {
 
   return (
     <div className="fixed right-4 top-1/2 z-20 hidden -translate-y-1/2 flex-col items-center gap-4 text-[#666] md:right-8 md:flex movil:hidden">
-      <button type="button" aria-label="Previous photo" onClick={() => goTo(current - 1)} className="cursor-pointer hover:text-[#111]">
+      <button type="button" aria-label={tr("ariaFotoAnterior")} onClick={() => goTo(current - 1)} className="cursor-pointer hover:text-[#111]">
         <svg width="14" height="9" viewBox="0 0 14 9" fill="none" aria-hidden>
           <path d="M1 8L7 1L13 8" stroke="currentColor" strokeWidth="1.5" />
         </svg>
@@ -106,7 +108,7 @@ export default function AlbumPhotoNav({ total }: { total: number }) {
       <span className="text-[14px] tabular-nums">
         {String(current + 1).padStart(2, "0")} / {String(total).padStart(2, "0")}
       </span>
-      <button type="button" aria-label="Next photo" onClick={() => goTo(current + 1)} className="cursor-pointer hover:text-[#111]">
+      <button type="button" aria-label={tr("ariaFotoSiguiente")} onClick={() => goTo(current + 1)} className="cursor-pointer hover:text-[#111]">
         <svg width="14" height="9" viewBox="0 0 14 9" fill="none" aria-hidden>
           <path d="M1 1L7 8L13 1" stroke="currentColor" strokeWidth="1.5" />
         </svg>

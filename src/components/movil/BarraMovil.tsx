@@ -1,6 +1,6 @@
 "use client";
 
-import { useRutaSinIdioma } from "@/i18n/hooks";
+import { useRutaSinIdioma, useT } from "@/i18n/hooks";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import BackToAlbums from "@/motion/albumTransition/BackToAlbums";
 import { estadoAlbum, suscribirAlbum } from "./estadoAlbum";
@@ -61,6 +61,7 @@ function useCabeceraPasada(pathname: string): boolean {
 export default function BarraMovil() {
   // Spec 026: compared without the language prefix.
   const pathname = useRutaSinIdioma();
+  const tr = useT();
   const cabeceraPasada = useCabeceraPasada(pathname);
   const album = useSyncExternalStore(suscribirAlbum, estadoAlbum, () => null);
   const slug = pathname.startsWith("/album/") ? pathname.slice("/album/".length) : null;
@@ -69,7 +70,7 @@ export default function BarraMovil() {
 
   return (
     <nav
-      aria-label="Album"
+      aria-label={tr("ariaAlbum")}
       data-barra-movil=""
       data-barra-modo="album"
       className={[
@@ -86,7 +87,7 @@ export default function BarraMovil() {
       <div className="flex items-center text-[#666666]">
         <button
           type="button"
-          aria-label="Previous photo"
+          aria-label={tr("ariaFotoAnterior")}
           data-barra-anterior=""
           onClick={() => album.irA(album.actual - 1)}
           className="flex h-11 w-11 items-center justify-center"
@@ -100,7 +101,7 @@ export default function BarraMovil() {
         </span>
         <button
           type="button"
-          aria-label="Next photo"
+          aria-label={tr("ariaFotoSiguiente")}
           data-barra-siguiente=""
           onClick={() => album.irA(album.actual + 1)}
           className="flex h-11 w-11 items-center justify-center"

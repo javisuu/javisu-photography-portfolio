@@ -10,7 +10,8 @@
 //
 // Pure and deterministic: same input, same tour.
 
-type Located = { lat: number; lng: number; city: string; country: string };
+// Spec 026: the country is bilingual; places are keyed by its English name.
+type Located = { lat: number; lng: number; city: string; country: { en: string } };
 
 const DEG = Math.PI / 180;
 
@@ -57,7 +58,7 @@ export function atlasTour<T extends Located>(items: T[]): (T & { stop: number })
   const placeOf = new Map<string, number>();
   const places: { items: T[] }[] = [];
   for (const item of items) {
-    const key = `${item.country}|${item.city}`;
+    const key = `${item.country.en}|${item.city}`;
     if (!placeOf.has(key)) {
       placeOf.set(key, places.length);
       places.push({ items: [] });

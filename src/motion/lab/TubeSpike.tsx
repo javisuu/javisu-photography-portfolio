@@ -395,7 +395,7 @@ export default function TubeSpike({ photos }: { photos: Photo[] }) {
                   imgRefs.current[copy * layout.length + i] = el;
                 }}
                 src={item.photo.src}
-                alt={item.photo.title}
+                alt={item.photo.title.en}
                 width={item.photo.width}
                 height={item.photo.height}
                 className="block h-auto w-full"

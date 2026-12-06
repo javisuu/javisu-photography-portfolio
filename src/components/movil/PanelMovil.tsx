@@ -1,6 +1,8 @@
 "use client";
 
-import Link from "next/link";
+import EnlaceLocal from "@/i18n/EnlaceLocal";
+import { useT } from "@/i18n/hooks";
+import type { Clave } from "@/i18n/en";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { CAJA_MENU } from "./MenuMovil";
 import { PANEL_ID, fijarPanel, panelAbierto, suscribirPanel } from "./panel";
@@ -27,15 +29,18 @@ import { PANEL_ID, fijarPanel, panelAbierto, suscribirPanel } from "./panel";
 
 
 
-const ENLACES = [
-  { href: "/about", texto: "About Me", color: "text-[#111111]" },
-  { href: "/albums", texto: "Albums", color: "text-[#111111]" },
-  { href: "/atlas", texto: "Atlas", color: "text-[#111111]" },
-  { href: "/credits", texto: "Credits", color: "text-[#888888]" },
-] as const;
+// Spec 026: each label is a dictionary key; the href stays without prefix
+// and EnlaceLocal adds /es under Spanish.
+const ENLACES: readonly { href: string; texto: Clave; color: string }[] = [
+  { href: "/about", texto: "navAboutMe", color: "text-[#111111]" },
+  { href: "/albums", texto: "navAlbums", color: "text-[#111111]" },
+  { href: "/atlas", texto: "navAtlas", color: "text-[#111111]" },
+  { href: "/credits", texto: "navCredits", color: "text-[#888888]" },
+];
 
 export default function PanelMovil() {
   const abierto = useSyncExternalStore(suscribirPanel, panelAbierto, () => false);
+  const tr = useT();
   const primerEnlace = useRef<HTMLAnchorElement>(null);
   const capa = useRef<HTMLDivElement>(null);
 
@@ -71,7 +76,7 @@ export default function PanelMovil() {
       id={PANEL_ID}
       role="dialog"
       aria-modal="true"
-      aria-label="Menu"
+      aria-label={tr("ariaMenu")}
       aria-hidden={!abierto}
       data-panel-movil={abierto ? "abierto" : "cerrado"}
       data-lenis-prevent=""
@@ -86,7 +91,7 @@ export default function PanelMovil() {
       ].join(" ")}
     >
       {/* Spec 025: the way back to the landing, in the cross's row. */}
-      <Link
+      <EnlaceLocal
         href="/"
         tabIndex={abierto ? undefined : -1}
         onClick={cerrar}
@@ -94,11 +99,11 @@ export default function PanelMovil() {
         className="absolute left-4 top-[9px] flex h-11 items-center text-[22px] font-medium tracking-[0.14em] movil-h:left-[47px] movil-h:top-[6px]"
       >
         SUQUIA
-      </Link>
+      </EnlaceLocal>
 
       <button
         type="button"
-        aria-label="Close menu"
+        aria-label={tr("ariaCerrarMenu")}
         onClick={cerrar}
         tabIndex={abierto ? undefined : -1}
         data-panel-cerrar=""
@@ -110,7 +115,7 @@ export default function PanelMovil() {
       </button>
 
       <nav
-        aria-label="Menu"
+        aria-label={tr("ariaMenu")}
         className={[
           // Portrait: the four links end 108 px above the bottom (where the
           // Close row used to be, spec 020), centres in the lower half.
@@ -120,7 +125,7 @@ export default function PanelMovil() {
         ].join(" ")}
       >
         {ENLACES.map(({ href, texto, color }, i) => (
-          <Link
+          <EnlaceLocal
             key={href}
             ref={i === 0 ? primerEnlace : undefined}
             href={href}
@@ -135,8 +140,8 @@ export default function PanelMovil() {
             ].join(" ")}
             style={{ transitionDelay: abierto ? `${i * 40}ms` : "0ms" }}
           >
-            {texto}
-          </Link>
+            {tr(texto)}
+          </EnlaceLocal>
         ))}
       </nav>
     </div>

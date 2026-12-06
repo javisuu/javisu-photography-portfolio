@@ -7,6 +7,8 @@
 // useSyncExternalStore and non-React code (the GSAP timeline, the
 // carousel's pointer handler) writes it directly.
 
+import type { Bilingue } from "@/data/photos";
+
 export type TransitionPhase =
   // Nothing in flight. The default, and what every direct load starts in.
   | "reposo"
@@ -57,7 +59,8 @@ export type TextSnapshot = {
   className: string;
 };
 
-export type FirstPhoto = { src: string; width: number; height: number; title: string };
+// Spec 026: the title in both languages; the flight picks the page's.
+export type FirstPhoto = { src: string; width: number; height: number; title: Bilingue };
 
 export type OpenSnapshot = {
   slug: string;

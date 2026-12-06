@@ -17,6 +17,32 @@ export const IDIOMAS = ["en", "es"] as const;
 export type Idioma = (typeof IDIOMAS)[number];
 export const IDIOMA_POR_DEFECTO: Idioma = "en";
 
+import type { Bilingue } from "@/data/photos";
+import { en, type Clave } from "./en";
+import { es } from "./es";
+
+const DICCIONARIOS = { en, es } as const;
+
+/** One interface string in the given language. */
+export function t(idioma: Idioma, clave: Clave): string {
+  return DICCIONARIOS[idioma][clave];
+}
+
+/** One interface string in both languages, for `<Texto {...par(clave)} />`. */
+export function par(clave: Clave): Bilingue {
+  return { en: en[clave], es: es[clave] };
+}
+
+/** Fills `{name}` slots: `rellena("Album {n}", { n: "01" })`. */
+export function rellena(plantilla: string, valores: Record<string, string | number>): string {
+  return plantilla.replace(/\{(\w+)\}/g, (_, k: string) => String(valores[k] ?? ""));
+}
+
+/** Applies `f` to both languages of a pair. */
+export function mapaBilingue(b: Bilingue, f: (s: string, idioma: Idioma) => string): Bilingue {
+  return { en: f(b.en, "en"), es: f(b.es, "es") };
+}
+
 const PREFIJO = /^\/(en|es)(?=\/|$)/;
 
 /** The language of a pathname: `es` under /es, `en` otherwise. */

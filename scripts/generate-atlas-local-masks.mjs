@@ -61,7 +61,7 @@ function readPhotos() {
   for (const l of lines) {
     const s = l.match(/src: "(\/photos[^"]+)"/);
     if (s) src = s[1];
-    const m = l.match(/place: \{ city: "([^"]+)", country: "[^"]+", lat: *([-\d.]+|null), *lng: *([-\d.]+|null), *precision: "(\w+)"/);
+    const m = l.match(/place: \{ city: "([^"]+)", country: (?:"[^"]+"|\{ en: "[^"]+", es: "[^"]+" \}), lat: *([-\d.]+|null), *lng: *([-\d.]+|null), *precision: "(\w+)"/);
     if (m && src && m[2] !== "null" && m[3] !== "null") out.push({ src, city: m[1], lat: +m[2], lng: +m[3], precision: m[4] });
   }
   return out;

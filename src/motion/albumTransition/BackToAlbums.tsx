@@ -12,11 +12,17 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { rutaLocal } from "@/i18n";
+import { useIdioma, useT } from "@/i18n/hooks";
 import { prepareReturn } from "./flight";
 import { getState } from "./store";
 
 export default function BackToAlbums({ slug, className }: { slug: string; className?: string }) {
   const router = useRouter();
+  // Spec 026: /albums in the page's language.
+  const idioma = useIdioma();
+  const tr = useT();
+  const albums = rutaLocal(idioma, "/albums");
 
   function onClick(e: React.MouseEvent<HTMLAnchorElement>) {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -26,12 +32,12 @@ export default function BackToAlbums({ slug, className }: { slug: string; classN
       return;
     }
     prepareReturn(slug);
-    router.push("/albums");
+    router.push(albums);
   }
 
   return (
-    <Link href="/albums" onClick={onClick} className={className}>
-      ← Albums
+    <Link href={albums} onClick={onClick} className={className}>
+      {tr("volverAlbums")}
     </Link>
   );
 }

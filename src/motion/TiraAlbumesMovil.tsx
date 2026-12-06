@@ -24,7 +24,8 @@
 // so it may read `window` from its first render.
 
 import Image from "next/image";
-import Link from "next/link";
+import EnlaceLocal from "@/i18n/EnlaceLocal";
+import Texto from "@/i18n/Texto";
 import { useRouter } from "next/navigation";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Album, Photo } from "@/data/photos";
@@ -335,7 +336,7 @@ const Lamina = memo(function Lamina({
         // A pointer tap navigates from the strip's onPointerUp (the strip
         // captures the pointer, as on desktop); the link's own click only
         // serves the keyboard (detail 0).
-        <Link
+        <EnlaceLocal
           href={`/album/${album.slug}`}
           className="absolute inset-0 block select-none"
           draggable={false}
@@ -812,7 +813,7 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
                   {activeAlbum.title}
                 </p>
                 <p data-tira-lugar="" className="text-[12px] uppercase tracking-[0.18em] text-[#888]">
-                  {activeAlbum.location} — {activeAlbum.year}
+                  <Texto {...activeAlbum.location} /> — {activeAlbum.year}
                 </p>
               </div>
               <span data-tira-contador="" className="pt-[10px] text-[14px] tabular-nums text-[#666]">

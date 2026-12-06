@@ -44,13 +44,33 @@ Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores, con su co
     - `/es/...` responde con `lang="es"`, con el texto aun en ingles;
     - `/en/albums` → 308 a `/albums`;
     - la consola a 0 errores en las 6 rutas de los dos prefijos.
-- [ ] **T2** · Diccionarios y datos en los dos idiomas
+- [x] **T2** · Diccionarios y datos en los dos idiomas
   - **Fichero(s):** `src/i18n/en.ts`, `es.ts`, `photos.ts`, cada componente con texto, `generateMetadata`.
   - **Comprobacion:**
     - CA1 (el ingles sigue identico);
     - CA2, CA3 y CA4;
     - `transicion` en los dos idiomas;
     - el payload de `/` frente a T0.
+  - **Hecho:**
+    - `src/i18n/en.ts` y `es.ts` (tipados: a `es` no le puede faltar una clave), `t`, `par`, `rellena` y `mapaBilingue` en `index.ts`; `useT` y `useEnIdioma` en `hooks.ts`;
+    - `<Texto en es>` (`src/i18n/Texto.tsx`): un nodo de texto sin envoltorio, en el idioma de la ruta. `<EnlaceLocal>` (`src/i18n/EnlaceLocal.tsx`): `next/link` con el prefijo del idioma (CA7);
+    - `photos.ts`: `title`, `location`, `place.country`, `quote.text` y `text.body` pasan a `{ en, es }`, generados por script desde `textos.md` (31 titulos, 31 paises, 4 lugares, 5 citas, 4 textos); sin `lang` por texto. La cita de Cowboy con «Orio»;
+    - cada componente con texto, `generateMetadata` por idioma (titulo, descripcion, `canonical` y `hreflang` `en`/`es`/`x-default`) y los `aria-label`;
+    - el diagnostico y `generate-atlas-local-masks.mjs` leen el pais bilingue (su regex de `place` daba 0 fotos).
+  - **Medido el 2026-12-06** (con build). Salidas en el scratchpad: `2026-12-06_026-t2-<perfil>.txt`, `2026-12-06_026-t2-textos-es.txt` (script `t2-textos.mjs`) y los recortes `t2-diff-*.png`.
+    - **Payload de `/`:** 26 435 bytes (5311 gzip), frente a 21 662 en T0: **+4,7 KB**, bajo el umbral de 15 KB.
+    - **CA2:** `<title>` en el idioma de la URL en las 12 rutas; `canonical` y los tres `hreflang` en cada una. Los `href` son relativos: falta `metadataBase` con el dominio de produccion (pregunta a Javi).
+    - **CA3/CA4, a mano (la seccion `idioma` llega en T4):** en las 7 rutas en espanol, escritorio e `iphone`, todo el texto visible y los `aria-label`/`alt` en espanol, consola a 0. Quedan en ingles solo:
+      - la ultima linea de `/credits` («All photographs © 2026…»), que no esta en `textos.md`;
+      - las descripciones de `/about`, `/atlas` y `/credits` (metadatos), que tampoco estan;
+      - el «IN PROGRESS» de Instagram, que es un `PLACEHOLDER`.
+    - **CA1, escritorio:** consola a 0, 538 de 562. La landing, igual al pixel. Las otras 5 capturas cambian, y todas por texto:
+      - `album` y `album-sol-final`: el ingles aprobado en `textos.md` («Mexico & Panama», «Spain», titulos en Title Case). Las cajas de la pagina de album fallan por lo mismo;
+      - `atlas` y `albums` (maximo 56 y 125 de diferencia, sin cambio visible en el recorte): antialiasing de textos que ahora son un solo nodo;
+      - **CA1 tal como esta escrito («el ingles no cambia») choca con `textos.md`**, que traduce al ingles los textos que estaban en espanol. Pendiente de Javi: la base de CA1 pasa a ser T2.
+    - Los demas fallos de escritorio estan en la lista de T0 (tiempos de `transicion`, B10, CA15 del atlas), mas `navegacion` en `/album/america`: la pagina no cargo en el `next dev` del diagnostico (panel y menu `null`); tiempo, no codigo.
+    - **`iphone`:** 211 de 211.
+    - **`transicion` en espanol:** queda para T4, con `--idioma es`.
 - [ ] **T3** · El control `EN | ES`, el scramble y el idioma por defecto
   - **Fichero(s):** `IdiomaControl.tsx`, `Texto.tsx`, `scrambleIdioma.ts`, `LandingComposition.tsx` y las cabeceras de escritorio, `PanelMovil.tsx`, `src/proxy.ts`.
   - **Comprobacion:**

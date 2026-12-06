@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { memo, useEffect, useRef, useState, type RefObject } from "react";
 import type { Photo } from "@/data/photos";
+import { useEnIdioma } from "@/i18n/hooks";
 import { modoComposicion, sizesFotoMovil, unidadMovilPx, type ComposicionMovil } from "./landingLayoutMovil";
 
 // Spec 025: the landing's photos on mobile. Rendered by LandingComposition
@@ -66,6 +67,8 @@ export default memo(function LandingMovil({
   /** The landing is the current route (it stays mounted, hidden, on the rest). */
   activo: boolean;
 }) {
+  // Spec 026: the alts in the page's language.
+  const enIdioma = useEnIdioma();
   const n = fotos.length;
   const { alto } = composicion;
   const altoH = composicionH.alto;
@@ -166,7 +169,7 @@ export default memo(function LandingMovil({
               >
                 <Image
                   src={foto.src}
-                  alt={foto.title}
+                  alt={enIdioma(foto.title)}
                   width={foto.width}
                   height={foto.height}
                   className="block h-auto w-full"

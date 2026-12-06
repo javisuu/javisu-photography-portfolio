@@ -18,7 +18,8 @@
 
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import type { CaptureData, PlacePrecision } from "@/data/photos";
+import type { Bilingue, CaptureData, PlacePrecision } from "@/data/photos";
+import { useEnIdioma, useT } from "@/i18n/hooks";
 import atlasZones from "@/data/atlas-zones.json";
 import AtlasViewer, { atlasViewerWidth, toDMS } from "@/components/AtlasViewer";
 
@@ -26,14 +27,14 @@ export type AtlasMark = {
   src: string;
   width: number;
   height: number;
-  title: string;
+  title: Bilingue;
   album: string;
   albumTitle: string;
   albumPhotoIndex: number;
   order: number; // the photo's order inside its album
   capture: CaptureData;
   city: string;
-  country: string;
+  country: Bilingue;
   lat: number;
   lng: number;
   precision: PlacePrecision;
@@ -462,6 +463,9 @@ function clusterKey(cluster: Cluster): string {
 }
 
 export default function Atlas({ marks }: { marks: AtlasMark[] }) {
+  // Spec 026: the page's language, for the legend, the buttons and the hover.
+  const tr = useT();
+  const enIdioma = useEnIdioma();
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
@@ -1547,7 +1551,7 @@ export default function Atlas({ marks }: { marks: AtlasMark[] }) {
         >
           <Image
             src={hoveredSingle.src}
-            alt={hoveredSingle.title}
+            alt={enIdioma(hoveredSingle.title)}
             width={64}
             height={64}
             className="h-16 w-16 shrink-0 object-cover"
@@ -1555,7 +1559,7 @@ export default function Atlas({ marks }: { marks: AtlasMark[] }) {
           />
           <div className="flex flex-col justify-center gap-0.5">
             <span className="text-[12px] uppercase tracking-[0.14em] text-[#666]">
-              {hoveredSingle.city} · {hoveredSingle.country}
+              {hoveredSingle.city} · {enIdioma(hoveredSingle.country)}
             </span>
             {hoveredSingle.precision === "exact" && (
               <span className="text-[11px] text-[#A8A8A8]">
@@ -1580,23 +1584,23 @@ export default function Atlas({ marks }: { marks: AtlasMark[] }) {
           <svg width="10" height="10" aria-hidden>
             <circle cx="5" cy="5" r="4" fill={COLOR_MARK} />
           </svg>
-          <span>Exact location</span>
+          <span>{tr("atlasExacta")}</span>
           <svg width="10" height="10" aria-hidden className="ml-3">
             <circle cx="5" cy="5" r="4" fill="none" stroke={COLOR_MARK} strokeWidth="1" />
           </svg>
-          <span>Approximate (city)</span>
+          <span>{tr("atlasAproximada")}</span>
         </div>
         <span className="text-[11px] text-[#A8A8A8]">
-          Map data ©{" "}
+          {tr("osmAntes")}
           <a
             href="https://www.openstreetmap.org/copyright"
             target="_blank"
             rel="noopener noreferrer"
             className="pointer-events-auto hover:text-[#666]"
           >
-            OpenStreetMap
-          </a>{" "}
-          contributors
+            {tr("osmNombre")}
+          </a>
+          {tr("osmDespues")}
         </span>
       </div>
 
@@ -1608,11 +1612,11 @@ export default function Atlas({ marks }: { marks: AtlasMark[] }) {
             first photo of the whole archive, the globe flying to it. */}
         {!viewer && marks.length > 0 && (
           <button type="button" data-atlas-tour onClick={openTour} className="uppercase hover:text-[#111]">
-            View All Photographs
+            {tr("atlasVerTodas")}
           </button>
         )}
         <button type="button" onClick={resetToDefault} className="uppercase hover:text-[#111]">
-          Reset View
+          {tr("atlasRestablecer")}
         </button>
       </div>
     </div>
