@@ -21,6 +21,11 @@ Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores, con su co
       - El umbral del plan (+15 KB) se mide contra los 21 662 bytes de `/`, con el mismo metodo.
 - [ ] **T1** · Rutas bajo `[lang]`, todo en ingles todavia
   - **Primero, la prueba:** con la estructura A, navegar de `/about` a `/es/albums` y de vuelta; ¿el mismo nodo `<main>` del landing y el mismo contexto GL? Si no, estructura B (plan).
+  - **Prueba hecha el 2026-12-06** en un worktree aparte (`next dev`, chromium 1440×900; sin commit, el worktree ya se quito de git). Salidas: `2026-12-06_026-t1-prueba-A.txt` y `-B.txt` en el scratchpad, y el script `t1-remontaje.mjs`.
+    - Recorrido: `/` → `ABOUT ME` → enlace a `/es/albums` → enlace a `/` → atras. A cada paso se mira si el `<main>` del landing y el `<canvas>` GL son los mismos nodos.
+    - **A remonta el landing:** al llegar a `/es/albums` los dos son nodos nuevos, y otra vez al volver a `/`. No hay recarga (el estado de `window` sigue), pero React rehace el arbol entero por debajo de la raiz.
+    - **B lo conserva:** el mismo `<main>` y el mismo `<canvas>` en los cinco pasos; solo cambia la pagina.
+    - **Va B**, como dice el plan. Su coste (CA2: `lang="es"` lo pone un script del `<head>`, no el HTML del servidor) es la enmienda menor que el plan deja a Javi: **pendiente de su ok antes de seguir con T1**.
   - **Fichero(s):** el arbol de `src/app/` bajo `[lang]/`, `next.config.ts` (`rewrites`, `redirects`), `src/i18n/index.ts` (`sinIdioma`, `rutaLocal`, `useIdioma`), los cuatro `usePathname`.
   - **Comprobacion:**
     - CA1: capturas a 0 px y 0 fallos nuevos;
