@@ -37,6 +37,7 @@
   - Falta saber si React remonta el contenido de la raiz al cambiar el valor de `[lang]`. Eso lo mide T1, antes de escribir nada mas (ver «Estructura» abajo).
 
 **Estructura: la decide la prueba de T1.**
+- **Decidida: B** (prueba de T1, 2026-12-06; Javi: «ve con B»). Enmienda 1 de la spec, sobre CA2.
 - **A, la del patron de Next:** `app/[lang]/layout.tsx` como raiz, con `<html lang={lang}>` desde el servidor.
   - Vale si, en T1, una navegacion de `/about` a `/es/albums` conserva el mismo nodo `<main>` del landing y el mismo contexto GL.
 - **B, si A remonta el landing:** la raiz sigue siendo `app/layout.tsx`, con el landing, y solo las paginas van bajo `app/[lang]/`.

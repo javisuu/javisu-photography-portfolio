@@ -1,6 +1,6 @@
 # Spec 026 · Version EN | ES
 
-- **Estado:** Aprobada (Javi, 2026-12-04: «si»)
+- **Estado:** Aprobada (Javi, 2026-12-04: «si»); enmienda 1, CA2 (Javi, 2026-12-06: «ve con B»)
 - **Fecha:** 2026-12-04
 - **Requiere decision de Javi:** Si (motivo: GLSurface y scroll infinito del landing, si cambiar de idioma lo desmonta; texto junto al wordmark; todas las traducciones son de Javi)
 
@@ -70,6 +70,16 @@ Cada uno es un comando con su resultado esperado. `<es>` es la URL en espanol de
 | CA9 | Diagnostico, `idioma`: el control `EN \| ES` | **El control:** en movil, una zona tactil de al menos 44 x 44 por idioma. El idioma activo en `#111111` y el otro en `#A8A8A8` (`Nav-B.dc.html:31`). El estilo de etiqueta: mayusculas, tracking de 0,18–0,22 em y 12–13 px. |
 | CA10 | `node scripts/diagnostico.mjs --dispositivo <perfil>` en los cinco perfiles, `iphone --horizontal` e `ipad --horizontal`, en los dos idiomas | 0 fallos nuevos frente a T0. Las invariantes de siempre (un solo `<main>`, ancestros del blend limpios, `SUQUIA` en reposo) tambien en espanol. |
 | CA11 | Javi en el iPhone 13 y el iPad mini, con la preview de Vercel | Lee todo el sitio en los dos idiomas y cambia de uno a otro desde el menu. |
+
+
+## Enmienda 1 · CA2 con la estructura B (Javi, 2026-12-06: «ve con B»)
+
+- **Por que:** la prueba de T1 (`tasks.md`, T1) midio que con la estructura A, `app/[lang]/layout.tsx` como raiz, ir de `/about` a `/es/albums` rehace el `<main>` del landing y su `<canvas>` GL. Con la B los conserva. Va B: la raiz sigue siendo `app/layout.tsx`, que no conoce el idioma.
+- **CA2 queda asi:**
+  - `<html lang>` en el HTML del servidor es siempre `en`. En `/es/...` lo pone a `es` un script en linea del `<head>`, antes de pintar.
+  - Se mide en el navegador: `document.documentElement.lang` es `es` en cada ruta en espanol, en la carga y tras cada navegacion.
+  - Lo demas de CA2 no cambia y sigue saliendo del servidor: los dos `hreflang`, el titulo y la descripcion en el idioma de la pagina.
+- **Lo que se pierde:** un lector que no ejecuta JavaScript ve `lang="en"` en las paginas en espanol. Los `hreflang` siguen diciendo a los buscadores que idioma tiene cada URL.
 
 ## Respuestas de Javi (2026-12-04)
 
