@@ -130,7 +130,22 @@ Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores, con su co
 
 ## Cierre
 
-- [ ] Javi para su `npm run dev`. Diagnostico con build en escritorio (`--capturas-comparar` contra T0) y los perfiles, en los dos idiomas. Salidas en el scratchpad para copiar a `evidencia/`
+- [x] Javi para su `npm run dev`. Diagnostico con build en escritorio (`--capturas-comparar` contra T0) y los perfiles, en los dos idiomas. Salidas en el scratchpad para copiar a `evidencia/`
+  - **Medido el 2026-12-07**, codigo de `9f4183a` (T5), sin el `npm run dev` de Javi. Salidas `2026-12-07_026-cierre-<perfil>-<idioma>.txt` en el scratchpad.
+  - **Escritorio `en`** (con `next build`): tsc, lint y build ok, consola a 0, 628 de 637.
+    - Tiempo: CA11 reduced de `transicion` (452 y 457 ms), en la lista de T0.
+    - Capturas contra T0, todas por cambios de la spec:
+      - `landing`: solo la caja de `ATLAS EN | ES` (1259,44,138,14);
+      - `album`, `albums`, `atlas` y los finales de album: el control arriba a la derecha y los textos bilingues de T2 (pies de foto en ingles, «México & Panamá»);
+      - las cajas de la pagina de album, por esos mismos textos.
+    - Pendiente de Javi: la base nueva de CA1 (T2).
+  - **Escritorio `es`:** consola a 0, 624 de 628. Los 4 son CA11 reduced de `transicion` (405–458 ms), en la lista de T0.
+  - **Moviles, en y es:**
+    - `iphone` 287/287 y `iphone-max` 287/287;
+    - `ipad-mini` 288/288 e `ipad` 288/288;
+    - `iphone-h` 277/277;
+    - `ipad-h` 167/169: solo deslizar en `/albums`, con y sin reduced motion (el conocido de T0).
+    - Ningun fallo de la seccion `idioma` en ninguna pasada.
 - [ ] Push de la rama (Javi) y preview de Vercel. CA11: Javi en el iPhone 13 y el iPad mini
 - [ ] `CLAUDE.md` (rutas bajo `[lang]`, diccionarios, `photos.ts` bilingue), `docs/design-spec-v2.md` (§6 y el control) y `docs/ESTADO.md` actualizados
 - [ ] Estado de `spec.md` → Implementada
