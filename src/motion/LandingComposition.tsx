@@ -19,6 +19,7 @@ import { useLenis } from "./useLenis";
 import GLSurface from "./GLSurface";
 import DecipherWordmark from "./DecipherWordmark";
 import ScrambleText from "./ScrambleText";
+import IdiomaControl from "@/components/IdiomaControl";
 import { PANEL_ID, fijarPanel, panelAbierto, suscribirPanel } from "@/components/movil/panel";
 import {
   RANGO_MOVIL_H,
@@ -1154,9 +1155,14 @@ export default function LandingComposition({
             <ScrambleText text={tr("navAlbums")} />
           </EnlaceLocal>
         </nav>
-        <EnlaceLocal href="/atlas" className="pointer-events-auto hover:text-[#666]">
-          <ScrambleText text={tr("navAtlas")} />
-        </EnlaceLocal>
+        {/* Spec 026 (T3): the language control right after ATLAS, in the
+            same line (Javi, 2026-12-04: «lo de atlas vale»). */}
+        <div className="pointer-events-auto flex items-start gap-6">
+          <EnlaceLocal href="/atlas" className="hover:text-[#666]">
+            <ScrambleText text={tr("navAtlas")} />
+          </EnlaceLocal>
+          <IdiomaControl variante="cabecera" />
+        </div>
       </div>
 
       {/* MENU was removed (it drove no overlay/state — just a label) so

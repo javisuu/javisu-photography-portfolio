@@ -63,3 +63,23 @@ export function rutaLocal(idioma: Idioma, ruta: string): string {
   if (idioma === IDIOMA_POR_DEFECTO) return limpia;
   return limpia === "/" ? `/${idioma}` : `/${idioma}${limpia}`;
 }
+
+/** Spec 026 (T3): the cookie that keeps the visitor's choice (one year). */
+export const COOKIE_IDIOMA = "idioma";
+
+/** The dictionary key of a route's document title, so a change of language
+ *  can rewrite `document.title` without a navigation. Mirrors each page's
+ *  `generateMetadata`: about, atlas and credits have their own title; every
+ *  other route takes the site's, from the [lang] layout. */
+export function claveTitulo(ruta: string): Clave {
+  switch (sinIdioma(ruta)) {
+    case "/about":
+      return "tituloAbout";
+    case "/atlas":
+      return "tituloAtlas";
+    case "/credits":
+      return "tituloCredits";
+    default:
+      return "tituloSitio";
+  }
+}

@@ -71,11 +71,23 @@ Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores, con su co
     - Los demas fallos de escritorio estan en la lista de T0 (tiempos de `transicion`, B10, CA15 del atlas), mas `navegacion` en `/album/america`: la pagina no cargo en el `next dev` del diagnostico (panel y menu `null`); tiempo, no codigo.
     - **`iphone`:** 211 de 211.
     - **`transicion` en espanol:** queda para T4, con `--idioma es`.
-- [ ] **T3** · El control `EN | ES`, el scramble y el idioma por defecto
+- [x] **T3** · El control `EN | ES`, el scramble y el idioma por defecto
   - **Fichero(s):** `IdiomaControl.tsx`, `Texto.tsx`, `scrambleIdioma.ts`, `LandingComposition.tsx` y las cabeceras de escritorio, `PanelMovil.tsx`, `src/proxy.ts`.
   - **Comprobacion:**
     - CA5, CA6, CA7, CA8 y CA9;
     - capturas de la cabecera en escritorio y del panel en el iPhone, en los dos idiomas → Javi.
+  - **Hecho (2026-12-07):**
+    - `src/components/IdiomaControl.tsx`: `cambiarIdioma` (`history.replaceState`, `<html lang>`, `document.title` con `claveTitulo` de `src/i18n/index.ts`, cookie `idioma` de un ano). Escritorio: tras `ATLAS` en la cabecera fija del landing; en las demas rutas, `IdiomaCabecera` desde el layout raiz, `absolute` arriba a la derecha en la caja de `← Suquia` (sube con la pagina). Movil: fila de abajo del panel, 44 × 44 por idioma;
+    - `src/motion/scrambleIdioma.ts`: un bucle para todos los `<Texto>` visibles, ~600 ms, que escribe solo `node.data` (nada en los ancestros del `<h1>`). `<Texto>` lo pide en su layout effect con el texto final, porque React no da ref de un nodo de texto. Con `prefers-reduced-motion`, cambio de golpe;
+    - **Desviacion del plan:** `ScrambleText` si cambia. Con el idioma nuevo se quedaba en el texto viejo (estado inicial); ahora lo sigue y reproduce su scramble de hover;
+    - `src/proxy.ts` (solo `/`): con cookie, la cookie; sin ella, el primer idioma de `Accept-Language`, y fija la cookie. Solo cargas de documento: Next quita sus cabeceras RSC antes del proxy (`node_modules/next/dist/server/web/adapter.js:159`), asi que mira `sec-fetch-dest`.
+  - **Medido el 2026-12-07** (con build, `next start`). Script `t3-idioma.mjs` y salidas `2026-12-07_026-t3-<perfil>.txt` y `026-t3/*.png` en el scratchpad.
+    - **`t3-idioma.mjs`:** 62 de 62 en `escritorio`, `iphone`, `iphone-h` e `ipad-mini`. CA5 (mismo `<main>`, mismo `<canvas>`, `getContext` 1 → 1, tambien tras ir a `/es/albums`; `SUQUIA` a los 3,5 s), CA6 (las 6 rutas: misma ruta en ES, la misma foto en el mismo pixel, 0 imagenes pedidas, consola a 0), CA7 (enlaces visibles con `/es`, NEXT ALBUM a `/es/album/ny`), CA8 (sin solapes ni scroll horizontal) y CA9 (colores, 12/13 px, mayusculas, tracking 0,18/0,22, 44 × 44 en movil).
+    - En el iPhone, `/album/america` pasa de `scrollY` 2400 a 2430 al cambiar: el anclaje de scroll compensa un texto mas largo por encima y la foto queda en el mismo pixel. Por eso CA6 mide la foto en pantalla y no `scrollY`.
+    - **`curl` del proxy:** documento con `Accept-Language: es` → 307 a `/es` y cookie `es`; con `en` → 200 y cookie `en`; cookie `es` → 307; cookie `en` con `Accept-Language: es` → 200; `sec-fetch-dest: empty` → 200.
+    - **Diagnostico de escritorio** (`--capturas-comparar 026-capturas-base`): consola a 0, 538 de 562. Los 18 de tiempo estan en la lista de T0 (duraciones de `transicion`, B10, CA15 del atlas). Capturas: `landing` cambia solo en la caja de `ATLAS EN | ES` (1259,44,138,14); `album`, `atlas`, `albums` y `album-sol-final`, por el control arriba a la derecha y los textos de T2 (pendiente la base de CA1).
+    - **Diagnostico `iphone`:** consola a 0, 209 de 211. Los 2 son duraciones de `carrusel-movil` en `/albums` (despliegue 562,6 ms en 450–550; fundido reducido 233,3 ms en 170–230), con la maquina lenta (entrada del escritorio en 567 ms). **Repetido: 211 de 211** (`2026-12-07_026-t3-diag-iphone-2.txt`): ruido de tiempos, no se repite.
+  - **Pendiente de Javi:** que el control de escritorio suba con la pagina fuera del landing (hoy) o quede fijo, sobre las fotos.
 - [ ] **T4** · Diagnostico en los dos idiomas
   - **Fichero(s):** `diagnostico.mjs` (`--idioma`), `navegacion.mjs`, `idioma.mjs`.
   - **Comprobacion:** CA10 en los cinco perfiles e `iphone`/`ipad --horizontal`, con y sin `--idioma es`.

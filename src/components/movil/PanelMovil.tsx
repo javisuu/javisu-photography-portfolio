@@ -1,6 +1,9 @@
 "use client";
 
+import IdiomaControl from "@/components/IdiomaControl";
 import EnlaceLocal from "@/i18n/EnlaceLocal";
+import Texto from "@/i18n/Texto";
+import { par } from "@/i18n";
 import { useT } from "@/i18n/hooks";
 import type { Clave } from "@/i18n/en";
 import { useEffect, useRef, useSyncExternalStore } from "react";
@@ -140,10 +143,19 @@ export default function PanelMovil() {
             ].join(" ")}
             style={{ transitionDelay: abierto ? `${i * 40}ms` : "0ms" }}
           >
-            {tr(texto)}
+            <Texto {...par(texto)} />
           </EnlaceLocal>
         ))}
       </nav>
+
+      {/* Spec 026 (T3): the language control in the bottom row, as in the
+          design (Nav-B.dc.html:29-31: the letters about 16 px from the left,
+          like the links, centred in the 44 px above the home indicator's
+          34). Phone landscape: on the 47 px safe margin, below the single
+          row of links. */}
+      <div className="absolute bottom-[34px] left-0 movil-h:bottom-[13px] movil-h:left-[28px]">
+        <IdiomaControl variante="panel" tabIndex={abierto ? undefined : -1} />
+      </div>
     </div>
   );
 }

@@ -9,6 +9,7 @@ import PanelMovil from "@/components/movil/PanelMovil";
 import AlbumTransitionLayer from "@/motion/albumTransition/AlbumTransitionLayer";
 import { getFeaturedPhotos, photos } from "@/data/photos";
 import LangHtml, { SCRIPT_LANG } from "@/i18n/LangHtml";
+import { IdiomaCabecera } from "@/components/IdiomaControl";
 
 const ebGaramond = EB_Garamond({
   variable: "--font-eb-garamond",
@@ -63,6 +64,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* Spec 025: the mobile landing uses every photo of the archive. */}
         <LandingComposition photos={landingPhotos} fotosMovil={photos} />
         {children}
+        {/* Spec 026 (T3): the desktop EN | ES on every route but the
+            landing (which has it in its own header, after ATLAS). */}
+        <IdiomaCabecera />
         {/* Spec 019: the carousel→album flight. Persistent for the same
             reason as the landing: it has to outlive the route change. */}
         <AlbumTransitionLayer />

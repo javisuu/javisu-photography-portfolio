@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 // Hover-only letter scramble for the small tracked-caps nav labels (ABOUT
 // ME / ALBUMS / ATLAS / CREDITS) — never on serif titles, captions, album
@@ -47,6 +47,14 @@ export default function ScrambleText({ text }: { text: string }) {
 
   const chars = text.split("");
   const [display, setDisplay] = useState<string[]>(chars);
+  // Spec 026 (T3): the label follows a change of language. The new text
+  // replaces the displayed one in the same render (so the slot widths below
+  // are measured on it), then plays the hover scramble once (effect below).
+  const [shownText, setShownText] = useState(text);
+  if (text !== shownText) {
+    setShownText(text);
+    setDisplay(chars);
+  }
   const charRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const runningRef = useRef(false);
@@ -131,6 +139,17 @@ export default function ScrambleText({ text }: { text: string }) {
       if (allSettled) stop();
     }, TICK_MS);
   }
+
+  // Spec 026 (T3): a change of language scrambles the label into the new
+  // word, the same effect as a hover. Not on mount.
+  const firstText = useRef(text);
+  useEffect(() => {
+    if (firstText.current === text) return;
+    firstText.current = text;
+    play();
+    // play() reads this render's text; only a change of text replays it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text]);
 
   function handleMouseLeave() {
     // Leaving mid-flight snaps straight to the final text rather than
