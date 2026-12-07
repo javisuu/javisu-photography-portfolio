@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { parseIdioma, texto } from "./rutasIdioma.mjs";
 
 // Seccion `navegacion` del diagnostico (spec 020, rehecha por la 025): en
 // movil no hay barra general; el icono del menu arriba a la derecha abre el
@@ -38,7 +39,16 @@ export const MOVIL_H = leerQuery("MOVIL_H_QUERY");
 
 const MARGEN_H = 47;
 // Spec 025: destinos del panel (texto del enlace en mayusculas).
-const DESTINOS = { "/": "SUQUIA", "/about": "ABOUT ME", "/albums": "ALBUMS", "/atlas": "ATLAS", "/credits": "CREDITS" };
+// Spec 026 (T4): las etiquetas del panel, del diccionario del idioma del run
+// (--idioma), en mayusculas como las compara CA5.
+const IDIOMA_RUN = parseIdioma(process.argv.slice(2));
+const DESTINOS = {
+  "/": "SUQUIA",
+  "/about": texto(IDIOMA_RUN, "navAboutMe").toUpperCase(),
+  "/albums": texto(IDIOMA_RUN, "navAlbums").toUpperCase(),
+  "/atlas": texto(IDIOMA_RUN, "navAtlas").toUpperCase(),
+  "/credits": texto(IDIOMA_RUN, "navCredits").toUpperCase(),
+};
 const APERTURA_MAX = 300, CIERRE_MAX = 260, REDUCIDA_MAX = 260;
 const ESPERA_LANDING = 3500;
 
@@ -61,9 +71,9 @@ function medirPagina() {
   const enlaces = barra ? [...barra.querySelectorAll("a")].map((a) => ({ ...rect(a), txt: a.textContent.trim().toUpperCase(), hit: golpe(a), color: getComputedStyle(a).color })) : [];
   const links = [...document.querySelectorAll("a")];
   // Not the "← Albums" of the album's title block (frame Album-top): a way back, not the nav.
-  const navEscritorio = links.filter((a) => !a.closest("[data-barra-movil]") && !a.closest("[data-panel-movil]") && !a.textContent.trim().startsWith("←") && /^\/(about|albums|atlas)$/.test(a.getAttribute("href") ?? "") && vis(a)).length;
+  const navEscritorio = links.filter((a) => !a.closest("[data-barra-movil]") && !a.closest("[data-panel-movil]") && !a.textContent.trim().startsWith("←") && /^(\/(en|es))?\/(about|albums|atlas)$/.test(a.getAttribute("href") ?? "") && vis(a)).length;
   const suquia = links.filter((a) => /^←\s*Suquia$/i.test(a.textContent.trim()) && vis(a)).length;
-  const credits = links.find((a) => a.getAttribute("href") === "/credits" && !a.closest("[data-barra-movil]") && !a.closest("[data-panel-movil]"));
+  const credits = links.find((a) => /^(\/(en|es))?\/credits$/.test(a.getAttribute("href") ?? "") && !a.closest("[data-barra-movil]") && !a.closest("[data-panel-movil]"));
   // Spec 025: two counters (desktop / mobile), only one shown: the visible one.
   const contador = [...document.querySelectorAll("span.tabular-nums")].find((s) => /^\d\d \/ \d\d$/.test(s.textContent.trim()) && vis(s));
   const osm = [...document.querySelectorAll("a, span")].find((n) => /OpenStreetMap/.test(n.textContent) && n.children.length === 0);
@@ -95,7 +105,7 @@ function medirPagina() {
     contCarrusel: contCarrusel && vis(contCarrusel) ? rect(contCarrusel) : null,
     panelDisplay: panel ? getComputedStyle(panel).display : null,
     disparadorVisible: !!(disparador && getComputedStyle(disparador).display !== "none"),
-    escritorioAlbum: [...document.querySelectorAll('button[aria-label="Next photo"]')].filter((b) => !b.closest("[data-barra-movil]")).some(vis),
+    escritorioAlbum: [...document.querySelectorAll('button[aria-label="Next photo"], button[aria-label="Foto siguiente"]')].filter((b) => !b.closest("[data-barra-movil]")).some(vis),
   };
 }
 
@@ -153,9 +163,9 @@ function medirAlbum() {
     modo: barra?.dataset.barraModo ?? null,
     volver: caja("a"), ant: caja("[data-barra-anterior]"), sig: caja("[data-barra-siguiente]"), cont: caja("[data-barra-contador]"),
     cerca, total: document.querySelectorAll("[data-photo-index]").length,
-    arriba: [...document.querySelectorAll("a")].filter((a) => /^←\s*Albums$/i.test(a.textContent.trim()) && !a.closest("[data-barra-movil]") && vis(a)).length,
+    arriba: [...document.querySelectorAll("a")].filter((a) => /^←\s*(Albums|Álbumes)$/i.test(a.textContent.trim()) && !a.closest("[data-barra-movil]") && vis(a)).length,
     cabecera: document.querySelector("[data-album-cabecera]")?.getBoundingClientRect().bottom ?? null,
-    path: location.pathname,
+    path: (location.pathname.replace(/^\/(en|es)(?=\/|$)/, "") || "/"),
   };
 }
 
@@ -247,7 +257,7 @@ export async function seccionNavegacion({ browser, BASE, CTX, log, rule, addInv,
       await p.waitForURL((u) => new URL(u).pathname === destino, { timeout: 10000 }).catch(() => {});
       await p.waitForTimeout(500);
     }
-    const fin = await p.evaluate(() => ({ path: location.pathname, panel: document.querySelector("[data-panel-movil]")?.dataset.panelMovil }));
+    const fin = await p.evaluate(() => ({ path: (location.pathname.replace(/^\/(en|es)(?=\/|$)/, "") || "/"), panel: document.querySelector("[data-panel-movil]")?.dataset.panelMovil }));
     addInv(album, `navegacion · CA5 (025) menu -> ${texto}`, !!c?.hit && fin.path === destino && fin.panel === "cerrado", `${c ? `hit ${c.hit}; ` : "sin enlace; "}acaba en ${fin.path}, panel ${fin.panel}`);
   }
 
@@ -280,7 +290,7 @@ export async function seccionNavegacion({ browser, BASE, CTX, log, rule, addInv,
     });
     await p.touchscreen.tap(cruz.x, cruz.y);
     await p.waitForTimeout(450);
-    const fin = await p.evaluate(() => ({ path: location.pathname, y: window.scrollY, exp: document.querySelector("[data-menu-movil]").getAttribute("aria-expanded"), panel: document.querySelector("[data-panel-movil]").dataset.panelMovil }));
+    const fin = await p.evaluate(() => ({ path: (location.pathname.replace(/^\/(en|es)(?=\/|$)/, "") || "/"), y: window.scrollY, exp: document.querySelector("[data-menu-movil]").getAttribute("aria-expanded"), panel: document.querySelector("[data-panel-movil]").dataset.panelMovil }));
     addInv(ruta, "navegacion · CA5 (025) el menu abre el panel", ab.exp === "true" && ab.panel === "abierto", `expanded ${ab.exp}, panel ${ab.panel}`);
     if (motor === "chromium") addInv(ruta, "navegacion · CA5 (025) con el panel abierto la pagina no se mueve", Math.abs(y1 - y0) <= 1, `scrollY ${y0} -> ${y1}`);
     addInv(ruta, "navegacion · CA5 (025) cruz de 44 x 44 en la caja del icono", cruz.w >= 43.5 && cruz.h >= 43.5 && cruz.mismoSitio && cruz.hit, JSON.stringify(cruz));
@@ -294,7 +304,7 @@ export async function seccionNavegacion({ browser, BASE, CTX, log, rule, addInv,
   await p.evaluate(() => { const c = document.querySelector("[data-album-cabecera]"); window.scrollTo(0, scrollY + c.getBoundingClientRect().bottom + innerHeight * 0.3); });
   await p.waitForTimeout(900);
   a = await p.evaluate(medirAlbum);
-  const botones = [a.volver, a.ant, a.sig].every((x) => x && x.h >= 43.5 && x.hit) && a.ant.w >= 43.5 && a.sig.w >= 43.5 && /^←\s*Albums$/i.test(a.volver.t);
+  const botones = [a.volver, a.ant, a.sig].every((x) => x && x.h >= 43.5 && x.hit) && a.ant.w >= 43.5 && a.sig.w >= 43.5 && /^←\s*(Albums|Álbumes)$/i.test(a.volver.t);
   addInv(album, "navegacion · CA10 tras el bloque: barra del album con ← ALBUMS y flechas de 44 px", a.modo === "album" && botones, `modo ${a.modo}, ${JSON.stringify([a.volver, a.ant, a.sig])}`);
   addInv(album, "navegacion · CA10 contador = foto en el centro", a.cerca !== null && a.cont?.t === nn(a.cerca, a.total), `${a.cont?.t} vs ${a.cerca !== null ? nn(a.cerca, a.total) : "—"}`);
   if (a.modo === "album" && a.sig) {

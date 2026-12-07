@@ -20,11 +20,47 @@
 
 import { COOKIE_IDIOMA, IDIOMAS, claveTitulo, rutaLocal, sinIdioma, t, type Idioma } from "@/i18n";
 import { useIdioma, useRutaSinIdioma } from "@/i18n/hooks";
-import { Fragment } from "react";
+import { esMovilAlCargar } from "@/lib/movil";
+import { Fragment, useLayoutEffect } from "react";
 
 const UN_ANO_S = 60 * 60 * 24 * 365;
 
+/**
+ * The first photo on screen before a change, to hold it still (CA6). The
+ * browser's scroll anchoring does it whenever it anchors on a photo, and the
+ * album texts are kept out of anchoring (AlbumTexts.tsx) so it does. But on
+ * mobile a side text sits under its photo's caption inside the same row, and
+ * with that photo and caption above the viewport the browser anchors on the
+ * row itself: the text grows inside it and pushes the next photo (30 px on
+ * an iPhone, /album/sol). So on mobile, after the commit and before paint,
+ * the scroll moves by whatever that photo moved — 0 where anchoring already
+ * held it. Desktop scrolls through Lenis and needs none of this.
+ */
+let fotoFija: { img: HTMLImageElement; top: number } | null = null;
+
+function primeraFotoEnPantalla(): HTMLImageElement | null {
+  const main = [...document.querySelectorAll("main")].find((m) => getComputedStyle(m).display !== "none");
+  for (const img of main?.querySelectorAll("img") ?? []) {
+    const r = img.getBoundingClientRect();
+    if (r.height > 0 && r.top >= 0 && r.top < window.innerHeight) return img;
+  }
+  return null;
+}
+
+/** Runs in the commit of the new language, before paint. */
+function sujetarFoto() {
+  const f = fotoFija;
+  fotoFija = null;
+  if (!f || !f.img.isConnected) return;
+  const delta = f.img.getBoundingClientRect().top - f.top;
+  if (Math.abs(delta) >= 0.5) window.scrollBy(0, delta);
+}
+
 export function cambiarIdioma(nuevo: Idioma) {
+  if (esMovilAlCargar()) {
+    const img = primeraFotoEnPantalla();
+    fotoFija = img ? { img, top: img.getBoundingClientRect().top } : null;
+  }
   const ruta = sinIdioma(window.location.pathname);
   const url = rutaLocal(nuevo, ruta) + window.location.search + window.location.hash;
   // null, as in Next's docs: its patched replaceState keeps its own state.
@@ -43,6 +79,7 @@ export default function IdiomaControl({
 }) {
   const actual = useIdioma();
   const panel = variante === "panel";
+  useLayoutEffect(sujetarFoto, [actual]);
   return (
     // Inline on desktop, like the `← Suquia` links: the same line box, so
     // it sits on their baseline. A row on mobile, for the touch targets.

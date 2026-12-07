@@ -97,7 +97,7 @@ async function medirMaqueta(p) {
       canvas: main ? [...main.querySelectorAll("canvas")].filter((c) => caja(c)).length : 0,
       cab: { etiqueta: ps[0] ? { caja: caja(ps[0]), ...estilo(ps[0]) } : null, h1: h1 ? { caja: caja(h1), ...estilo(h1) } : null, lugar: ps.length > 1 ? { caja: caja(ps[ps.length - 1]), ...estilo(ps[ps.length - 1]) } : null },
       sig: sig ? {
-        caja: caja(sig), tag: sig.tagName, dentro: { etiqueta: sigTextos.some((e) => /next album/i.test(e.textContent)), portada: !!portada, titulo: !!titSig, lugar: sigTextos.length >= 3 },
+        caja: caja(sig), tag: sig.tagName, dentro: { etiqueta: sigTextos.some((e) => /next album|siguiente álbum/i.test(e.textContent)), portada: !!portada, titulo: !!titSig, lugar: sigTextos.length >= 3 },
         portada: portada ? { caja: caja(portada), ratio: (+portada.getAttribute("width")) / (+portada.getAttribute("height")) } : null,
         titulo: titSig ? estilo(titSig) : null,
       } : null,
@@ -154,7 +154,7 @@ function registroLlegada() {
     const main = [...document.querySelectorAll("main")].find((m) => getComputedStyle(m).display !== "none");
     const row = main?.querySelector('[data-photo-index="0"]');
     const img = row?.querySelector("img");
-    if (row) window.__lleg.push({ t: performance.now() - t0, ruta: location.pathname, op: +getComputedStyle(row).opacity, lista: !!(img && img.complete && img.naturalWidth > 0), vis: img ? getComputedStyle(img).visibility : null, y: scrollY });
+    if (row) window.__lleg.push({ t: performance.now() - t0, ruta: (location.pathname.replace(/^\/(en|es)(?=\/|$)/, "") || "/"), op: +getComputedStyle(row).opacity, lista: !!(img && img.complete && img.naturalWidth > 0), vis: img ? getComputedStyle(img).visibility : null, y: scrollY });
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
@@ -196,7 +196,7 @@ async function medirLlegadas(browser, CTX, BASE, slugs, motor) {
       const a = document.querySelector("main [data-album-siguiente]");
       if (!a) return null;
       a.scrollIntoView({ block: "center" });
-      return a.getAttribute("href");
+      return a.getAttribute("href").replace(/^\/(en|es)(?=\/|$)/, "");
     }).catch(() => null);
     if (!href) { out.push({ modo: "next", slug, ok: false, detalle: "sin enlace NEXT ALBUM" }); await ctx.close(); continue; }
     await p.waitForTimeout(400);
@@ -215,9 +215,9 @@ async function medirLlegadas(browser, CTX, BASE, slugs, motor) {
     const mov = await p.evaluate((y0) => Math.abs(scrollY - y0), y0);
     await p.evaluate(() => document.querySelector("main [data-album-siguiente]").click());
     await wait(500);
-    const y500 = await p.evaluate(() => ({ ruta: location.pathname, y: scrollY }));
+    const y500 = await p.evaluate(() => ({ ruta: (location.pathname.replace(/^\/(en|es)(?=\/|$)/, "") || "/"), y: scrollY }));
     await wait(1000);
-    const y1500 = await p.evaluate(() => ({ ruta: location.pathname, y: scrollY }));
+    const y1500 = await p.evaluate(() => ({ ruta: (location.pathname.replace(/^\/(en|es)(?=\/|$)/, "") || "/"), y: scrollY }));
     const fr = await p.evaluate(() => window.__lleg).catch(() => []);
     const lleg = analizarLlegada(fr, href);
     out.push({ modo: "next", slug, destino: href, fling, mov, y500, y1500, ...lleg, ok: lleg.ok && y1500.ruta === href && y1500.y === 0 });
@@ -234,7 +234,7 @@ async function medirVuelo(browser, CTX, BASE) {
   const box = await p.evaluate(() => {
     const cx = innerWidth / 2, cy = innerHeight / 2;
     let mejor = null, dMin = Infinity;
-    for (const a of document.querySelectorAll("a[href^='/album/']")) {
+    for (const a of document.querySelectorAll("a[href*='/album/']")) {
       const r = a.getBoundingClientRect();
       if (r.width < 2 || r.height < 2 || r.right < 0 || r.left > innerWidth) continue;
       const d = Math.hypot(r.left + r.width / 2 - cx, r.top + r.height / 2 - cy);
@@ -264,7 +264,7 @@ async function medirVuelo(browser, CTX, BASE) {
     const main = [...document.querySelectorAll("main")].find((m) => getComputedStyle(m).display !== "none");
     const row = main?.querySelector('[data-photo-index="0"]');
     const img = row?.querySelector("img");
-    return { ruta: location.pathname, gl: !!window.__glDiag?.album, op: row ? +getComputedStyle(row).opacity : null, vis: img ? getComputedStyle(img).visibility : null };
+    return { ruta: (location.pathname.replace(/^\/(en|es)(?=\/|$)/, "") || "/"), gl: !!window.__glDiag?.album, op: row ? +getComputedStyle(row).opacity : null, vis: img ? getComputedStyle(img).visibility : null };
   }).catch(() => ({}));
   await ctx.close();
   const ok = r.ruta?.startsWith("/album/") && !r.gl && r.op === 1 && r.vis === "visible";

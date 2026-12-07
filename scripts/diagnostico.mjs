@@ -24,6 +24,8 @@ import { seccionLandingMovil } from "./lib/landingMovil.mjs";
 import { seccionNotasMovil, medirCajasNotas, compararCajasNotas } from "./lib/notasMovil.mjs";
 import { seccionAlbumMovil, medirCajasAlbum, compararCajasAlbum } from "./lib/albumMovil.mjs";
 import { seccionCarruselMovil } from "./lib/carruselMovil.mjs";
+import { parseIdioma, instalarIdioma, sinIdioma, rutaEn, texto } from "./lib/rutasIdioma.mjs";
+import { seccionIdioma } from "./lib/idioma.mjs";
 import { fotosVistas, lineaVistas, perderContextos, calidadLanding, CREATE_IMAGE_BITMAP_RECHAZA, CREATE_IMAGE_BITMAP_VACIO_DESDE_IMG, CREATE_IMAGE_BITMAP_VACIO_SIEMPRE, ESPERA_RED_MS } from "./lib/fallos-gl.mjs";
 
 const PORT = 3100;
@@ -42,6 +44,9 @@ if (DEV.error) { console.log(DEV.error); process.exit(2); }
 const CAP = parseCapturasArgs(args);
 if (CAP?.error) { console.log(CAP.error); process.exit(2); }
 const deviceMode = DEV.dispositivo !== null;
+// Spec 026 (T4): --idioma es mide cada ruta con el prefijo /es (todas las
+// secciones; ver scripts/lib/rutasIdioma.mjs). Sin flag, en ingles.
+const IDIOMA = parseIdioma(args);
 // Contexto de navegador de todas las secciones. En escritorio, el de siempre:
 // 1440x900 a dpr 1, sin tactil (spec 017, T1: antes eran 10 literales). Con
 // --dispositivo, el perfil de Playwright; se fija al importar Playwright.
@@ -170,6 +175,7 @@ catch (e) {
   process.exit(2);
 }
 if (deviceMode || DEV.motor !== "chromium" || DEV.cpu > 1) log(`\ndispositivo: ${deviceLabel(DEV)}`);
+log(`\nidioma: ${IDIOMA}${IDIOMA === "en" ? " (sin prefijo)" : ` (rutas bajo /${IDIOMA})`}`);
 
 let killDev = () => {};
 if (remote) {
@@ -234,6 +240,7 @@ const noise = (t) => IGNORE.some((re) => re.test(t));
 
 const browser = await launchBrowser();
 const page = await browser.newPage({ ...CTX });
+instalarIdioma(page, IDIOMA, BASE);
 const msgs = [];
 page.on("console", (m) => {
   if (!["error", "warning"].includes(m.type()) || noise(m.text())) return;
@@ -266,10 +273,10 @@ let routes = only ? [only] : ["/", "/albums", "/about", "/credits", "/atlas"];
 if (!only) {
   await page.goto(`${BASE}/albums`, { waitUntil: "domcontentloaded" }).catch(() => {});
   const slug = await page.evaluate(() => {
-    const a = document.querySelector('a[href^="/album/"]');
+    const a = document.querySelector('a[href*="/album/"]');
     return a ? a.getAttribute("href") : null;
   }).catch(() => null);
-  if (slug) routes.splice(3, 0, slug);
+  if (slug) routes.splice(3, 0, sinIdioma(slug));
 }
 
 function addInv(route, name, ok, detail) {
@@ -795,7 +802,7 @@ function arrivalSampler() {
       const r = img.getBoundingClientRect();
       const op = parseFloat(row.style.opacity);
       window.__llegada.samples.push({
-        t: performance.timeOrigin + performance.now(), path: location.pathname,
+        t: performance.timeOrigin + performance.now(), path: (location.pathname.replace(/^\/(en|es)(?=\/|$)/, "") || "/"),
         op: Number.isFinite(op) ? op : 1, vis: getComputedStyle(img).visibility,
         complete: img.complete && img.naturalWidth > 0,
         box: [r.left, r.top, r.right, r.bottom],
@@ -839,6 +846,12 @@ if (deviceMode && (!only || only.startsWith("/album/"))) {
 // sigue el carrusel de escritorio.
 if (deviceMode && (!only || only === "/albums")) {
   await seccionCarruselMovil({ browser, BASE, CTX, log, rule, addInv });
+}
+// ---------- idioma ----------
+// Spec 026 (T4): CA2 a CA9 en el idioma del run, cambiando al otro con el
+// control EN | ES (scripts/lib/idioma.mjs). Escritorio y dispositivos.
+if (!only) {
+  await seccionIdioma({ browser, BASE, CTX, log, rule, addInv, rutas: routes, idioma: IDIOMA });
 }
 
 if (!deviceMode && (!only || only.startsWith("/album/"))) {
@@ -905,9 +918,9 @@ if (!deviceMode && (!only || only.startsWith("/album/"))) {
         const start = kind === "carrusel" ? "/albums" : `/album/${slugs[0]}`;
         await p.goto(BASE + start, { waitUntil: "load" });
         await p.waitForTimeout(SETTLE_MS);
-        const links = p.locator('main:visible a[href^="/album/"]');
+        const links = p.locator('main:visible a[href*="/album/"]');
         const link = kind === "carrusel" ? links.first() : links.last();
-        target = await link.getAttribute("href");
+        target = sinIdioma(await link.getAttribute("href"));
         if (kind === "next") { await link.scrollIntoViewIfNeeded(); await p.waitForTimeout(800); }
         await startCast();
         t0 = await p.evaluate(() => performance.timeOrigin + performance.now());
@@ -1031,7 +1044,7 @@ const B10_CHECK_MS = [500, 1500];
 function scrollSampler() {
   window.__scroll = { samples: [] };
   const tick = () => {
-    window.__scroll.samples.push([performance.now(), scrollY, location.pathname]);
+    window.__scroll.samples.push([performance.now(), scrollY, (location.pathname.replace(/^\/(en|es)(?=\/|$)/, "") || "/")]);
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
@@ -1084,7 +1097,7 @@ if (!deviceMode && (!only || only.startsWith("/album/"))) {
     // con Lenis aun recorriendo el camino.
     const r = await nm.p.evaluate(async () => {
       const main = [...document.querySelectorAll("main")].find((el) => getComputedStyle(el).display !== "none");
-      const a = [...main.querySelectorAll('a[href^="/album/"]')].pop();
+      const a = [...main.querySelectorAll('a[href*="/album/"]')].pop();
       const need = document.documentElement.scrollHeight - innerHeight;
       for (let y = 0; y < need + 2000; y += 400) {
         window.dispatchEvent(new WheelEvent("wheel", { deltaY: 400, clientX: 720, clientY: 450, bubbles: true, cancelable: true }));
@@ -1094,7 +1107,7 @@ if (!deviceMode && (!only || only.startsWith("/album/"))) {
       const moving = s.length > 2 ? Math.abs(s[s.length - 1][1] - s[s.length - 3][1]) : 0;
       const tClick = performance.now();
       a.click();
-      return { href: a.getAttribute("href"), moving, tClick };
+      return { href: a.getAttribute("href").replace(/^\/(en|es)(?=\/|$)/, ""), moving, tClick };
     }).catch((e) => ({ evalError: e.message }));
     if (r.evalError) { addInv(`B10 ${from}`, "NEXT ALBUM medible", false, r.evalError); await nm.ctx.close(); continue; }
     await nm.p.waitForURL(BASE + r.href).catch(() => {});
@@ -1138,7 +1151,7 @@ if (!deviceMode && (!only || only.startsWith("/album/"))) {
       const grey = (el) => { const c = getComputedStyle(el).color.match(/[\d.]+/g).map(Number); return c[0] === c[1] && c[1] === c[2]; };
       const main = [...document.querySelectorAll("main")].find((el) => getComputedStyle(el).display !== "none");
       const rows = [...main.querySelectorAll("[data-photo-index]")];
-      const titleCount = Number((main.textContent.match(/(\d+)\s*Photos/i) || [])[1]);
+      const titleCount = Number((main.textContent.match(/(\d+)\s*(Photos|fotos)/i) || [])[1]); // spec 026: "9 Photos" / "9 fotos"
       const texts = [...main.querySelectorAll("[data-album-text],[data-photo-quote]")].map((t) => {
         const kind = t.hasAttribute("data-photo-quote") ? "cita" : t.dataset.textKind;
         const row = t.closest("[data-photo-index]");
@@ -1476,7 +1489,7 @@ function decipherSampler() {
 }
 if (!deviceMode && (!only || only === "/")) {
   rule("descifrado del wordmark");
-  const visibleLink = (p, href) => p.locator(`main:visible a[href="${href}"]`).first();
+  const visibleLink = (p, href) => p.locator(`main:visible a[href="${rutaEn(IDIOMA, href)}"]`).first();
   const waitDecipher = (p) => p.waitForFunction(
     () => window.__descifrado.samples.length > 0 && !document.querySelector("[data-decipher-live]"),
     null, { timeout: DECIPHER_WAIT_MS, polling: 100 },
@@ -1682,7 +1695,7 @@ if (!deviceMode && (!only || only === "/atlas")) {
       if (!c) return null;
       // El clic en un grupo abre el panel de lista (o el visor): se cierra para seguir.
       await p.keyboard.press("Escape");
-      await p.evaluate(() => [...document.querySelectorAll('main button[aria-label="Close"]')].forEach((b) => b.click())).catch(() => {});
+      await p.evaluate((cerrar) => [...document.querySelectorAll(`main button[aria-label="${cerrar}"]`)].forEach((b) => b.click()), texto(IDIOMA, "cerrar")).catch(() => {});
       await p.mouse.move(box.x + box.w * 0.25, box.y + box.h / 2);
       const t1 = await p.evaluate(() => performance.now());
       clicks.push({ n: c.srcs.length, R: (await probe(p, () => window.__atlas.state().R)) ?? 0, t0: tc, t1 });
@@ -2115,7 +2128,7 @@ if (!only) {
       await p.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
       // El primer enlace visible a una ruta: el landing oculto tiene los suyos.
       const visibleLink = async (href) => (await p.evaluateHandle((href) => [...document.querySelectorAll(`a[href="${href}"]`)]
-        .find((a) => a.offsetParent !== null && a.getBoundingClientRect().width > 0 && getComputedStyle(a).visibility === "visible") ?? null, href).catch(() => null))?.asElement() ?? null;
+        .find((a) => a.offsetParent !== null && a.getBoundingClientRect().width > 0 && getComputedStyle(a).visibility === "visible") ?? null, rutaEn(IDIOMA, href)).catch(() => null))?.asElement() ?? null;
       // Desde la spec 019 el album no enlaza a /: "← ALBUMS" lleva al
       // carrusel, y de ahi el enlace a /. Las dos navegaciones son blandas.
       // Spec 025: en movil no hay `← Suquia`; se llega a / por el menu.
@@ -2298,6 +2311,7 @@ log(`tsc          ${skipStatic ? "omitido" : results.tsc === 0 ? "ok" : `${resul
 log(`lint         ${skipStatic ? "omitido" : results.lint === "ok" || results.lint === "" ? "ok" : String(results.lint).split("\n").pop()}`);
 log(`build        ${skipStatic ? "omitido" : results.build}`);
 if (deviceMode || DEV.motor !== "chromium" || DEV.cpu > 1) log(`dispositivo  ${deviceLabel(DEV)}`);
+log(`idioma       ${IDIOMA}`);
 log(`consola      ${totalConsole} errores en ${Object.keys(results.console).length} rutas`);
 log(`invariantes  ${results.invariants.length - failed.length} de ${results.invariants.length}`);
 if (results.entrance.length) {

@@ -314,7 +314,7 @@ export default function AlbumPhotos({
                 <div className={`grid gap-y-4 ${gridCols} movil:contents`}>
                   <div className={`album-celda-foto md:row-start-1 ${photoCol} movil:max-w-full`}>{image}</div>
                   <div className={`album-celda-pie md:row-start-2 ${photoCol}`}>{caption}</div>
-                  <div className={`album-nota flex flex-col gap-10 md:row-start-1 ${textCol} movil:self-start`}>
+                  <div className={`album-nota flex flex-col gap-10 [overflow-anchor:none] md:row-start-1 ${textCol} movil:self-start`}>
                     {sideNote && <SideNote body={sideNote.body} />}
                     {photo.quote && <Quote text={photo.quote.text} />}
                   </div>

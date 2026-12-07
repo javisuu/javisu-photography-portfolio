@@ -103,11 +103,11 @@ export function medirLanding() {
     texto = { l: rr.left, r: rr.right, t: yBase - mt.actualBoundingBoxAscent, b: yBase + mt.actualBoundingBoxDescent, w: rr.width };
     texto.h = texto.b - texto.t;
   }
-  const desc = [...document.querySelectorAll("p")].find((p) => /selected photographs/i.test(p.textContent) && getComputedStyle(p).position === "fixed");
+  const desc = [...document.querySelectorAll("p")].find((p) => /selected photographs|fotografías seleccionadas/i.test(p.textContent) && getComputedStyle(p).position === "fixed");
   const db = desc?.getBoundingClientRect();
   const disparador = document.querySelector("[data-panel-disparador]");
   const nodos = document.querySelectorAll(".landing-movil-foto").length;
-  const credits = [...(main?.querySelectorAll('a[href="/credits"]') ?? [])].filter((a) => a.getBoundingClientRect().width > 0 && getComputedStyle(a).visibility !== "hidden").length;
+  const credits = [...(main?.querySelectorAll('a[href$="/credits"]') ?? [])].filter((a) => a.getBoundingClientRect().width > 0 && getComputedStyle(a).visibility !== "hidden").length;
   return {
     credits, nodos, restante: document.documentElement.scrollHeight - scrollY - innerHeight,
     vw: innerWidth, vh: innerHeight, y: scrollY, fin: document.documentElement.scrollHeight - innerHeight,

@@ -109,7 +109,7 @@ export function transitionSampler() {
     window.__tr.frames.push({
       t: performance.timeOrigin + performance.now(),
       t0: st ? performance.timeOrigin + st.t0 : null,
-      fase: st?.fase, path: location.pathname, scrollY,
+      fase: st?.fase, path: (location.pathname.replace(/^\/(en|es)(?=\/|$)/, "") || "/"), scrollY,
       eventos: st?.eventos.length ?? 0,
       slides: [...(capa?.querySelectorAll("[data-transicion-envoltorio]") ?? [])].map((w) => {
         const f = w.firstElementChild;
@@ -138,7 +138,7 @@ export function transitionSampler() {
       carousel: root ? {
         vis: getComputedStyle(root).visibility, op: +getComputedStyle(root).opacity,
         title: ctitle ? { vis: getComputedStyle(ctitle).visibility, r: box(ctitle) } : null,
-        active: root.querySelector("a[href^='/album/']")?.getAttribute("href") ?? null,
+        active: root.querySelector("a[href*='/album/']")?.getAttribute("href")?.replace(/^\/(en|es)(?=\/|$)/, "") ?? null,
       } : null,
     });
   };
@@ -151,7 +151,7 @@ const fmt = (r) => (r ? r.map((v) => Math.round(v * 10) / 10).join(",") : "—")
 const inView = (r, vw, vh) => r && r[0] < vw && r[0] + r[2] > 0 && r[1] < vh && r[1] + r[3] > 0;
 
 async function activeHref(p) {
-  return p.evaluate(() => document.querySelector("[data-carousel-slide]")?.closest("div.flex.h-full")?.querySelector("a[href^='/album/']")?.getAttribute("href") ?? null).catch(() => null);
+  return p.evaluate(() => document.querySelector("[data-carousel-slide]")?.closest("div.flex.h-full")?.querySelector("a[href*='/album/']")?.getAttribute("href")?.replace(/^\/(en|es)(?=\/|$)/, "") ?? null).catch(() => null);
 }
 async function restRects(p) {
   return p.evaluate(() => [...document.querySelectorAll("[data-carousel-slide]")]
@@ -170,7 +170,7 @@ async function goToAlbum(p, slug) {
 }
 async function clickOpen(p) {
   // El landing oculto tambien tiene enlaces a albumes: solo el visible.
-  const box = await p.locator("a[href^='/album/']:visible").first().boundingBox();
+  const box = await p.locator("a[href*='/album/']:visible").first().boundingBox();
   await p.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 }
 

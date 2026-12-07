@@ -6,6 +6,13 @@
 //
 // Spec 026: each text comes in both languages and renders the page's, with
 // `lang` set to it (CA4) — no per-text language any more.
+//
+// Every text box is `overflow-anchor: none` (spec 026, CA6). A text changes
+// height with the language; if the browser picked one crossing the top of
+// the viewport as its scroll anchor, it would keep the text's top still and
+// push every photo below it (30 px on an iPad, /album/america). Without
+// them, the anchor is a photo, and the photos stay where they were. It
+// changes no layout or paint.
 
 "use client";
 
@@ -29,7 +36,7 @@ function Signature() {
 export function SideNote({ body }: { body: Bilingue }) {
   const lang = useIdioma();
   return (
-    <div data-album-text data-text-kind="beside" lang={lang} className="max-w-[440px] md:mt-20 movil:mt-0">
+    <div data-album-text data-text-kind="beside" lang={lang} className="max-w-[440px] [overflow-anchor:none] md:mt-20 movil:mt-0">
       <p className="font-serif text-[18px] leading-[1.65] text-[#666666]"><Texto {...body} /></p>
       <Signature />
     </div>
@@ -42,7 +49,7 @@ export function SideNote({ body }: { body: Bilingue }) {
 export function Quote({ text }: { text: Bilingue }) {
   const lang = useIdioma();
   return (
-    <div data-photo-quote lang={lang} className="max-w-[280px] movil:max-w-[300px]">
+    <div data-photo-quote lang={lang} className="max-w-[280px] [overflow-anchor:none] movil:max-w-[300px]">
       <span aria-hidden className="mb-4 block h-px w-6 bg-[#BBBBBB]" />
       <p className="font-serif text-[16px] italic leading-[1.5] text-[#888888] movil:text-[22px] movil:leading-[28px] movil:text-[#111111]"><Texto {...text} /></p>
     </div>
@@ -55,7 +62,7 @@ export function Quote({ text }: { text: Bilingue }) {
 export function Interlude({ body }: { body: Bilingue }) {
   const lang = useIdioma();
   return (
-    <div className="px-6 py-[8.333vw] md:px-16">
+    <div className="px-6 py-[8.333vw] [overflow-anchor:none] md:px-16">
       <div data-album-text data-text-kind="between" lang={lang} className="mx-auto max-w-[83.333vw]">
         <p
           className="font-serif leading-[1.075] text-[#666666]"
