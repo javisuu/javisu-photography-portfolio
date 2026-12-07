@@ -21,6 +21,7 @@
 import { COOKIE_IDIOMA, IDIOMAS, claveTitulo, rutaLocal, sinIdioma, t, type Idioma } from "@/i18n";
 import { useIdioma, useRutaSinIdioma } from "@/i18n/hooks";
 import { esMovilAlCargar } from "@/lib/movil";
+import { observarCambio, scrambleCambio } from "@/motion/scrambleIdioma";
 import { Fragment, useLayoutEffect } from "react";
 
 const UN_ANO_S = 60 * 60 * 24 * 365;
@@ -47,13 +48,16 @@ function primeraFotoEnPantalla(): HTMLImageElement | null {
   return null;
 }
 
-/** Runs in the commit of the new language, before paint. */
-function sujetarFoto() {
+/** Runs in the commit of the new language, before paint: holds the photo,
+ *  then scrambles whatever text is on screen after that. */
+function alCambiar() {
   const f = fotoFija;
   fotoFija = null;
-  if (!f || !f.img.isConnected) return;
-  const delta = f.img.getBoundingClientRect().top - f.top;
-  if (Math.abs(delta) >= 0.5) window.scrollBy(0, delta);
+  if (f && f.img.isConnected) {
+    const delta = f.img.getBoundingClientRect().top - f.top;
+    if (Math.abs(delta) >= 0.5) window.scrollBy(0, delta);
+  }
+  scrambleCambio();
 }
 
 export function cambiarIdioma(nuevo: Idioma) {
@@ -61,6 +65,7 @@ export function cambiarIdioma(nuevo: Idioma) {
     const img = primeraFotoEnPantalla();
     fotoFija = img ? { img, top: img.getBoundingClientRect().top } : null;
   }
+  observarCambio();
   const ruta = sinIdioma(window.location.pathname);
   const url = rutaLocal(nuevo, ruta) + window.location.search + window.location.hash;
   // null, as in Next's docs: its patched replaceState keeps its own state.
@@ -79,7 +84,7 @@ export default function IdiomaControl({
 }) {
   const actual = useIdioma();
   const panel = variante === "panel";
-  useLayoutEffect(sujetarFoto, [actual]);
+  useLayoutEffect(alCambiar, [actual]);
   return (
     // Inline on desktop, like the `← Suquia` links: the same line box, so
     // it sits on their baseline. A row on mobile, for the touch targets.

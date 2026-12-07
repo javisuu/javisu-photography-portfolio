@@ -108,6 +108,25 @@ Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores, con su co
       - `ipad` en 280/282 y es 279/282: duraciones de `carrusel-movil`, «enmienda 1» (salto de 105–121 px, ya fallo en la primera pasada en ingles, antes del cambio) y album-movil CA9 llegada directa. Esa CA9, medida sola en el iPad (`t4-llegada.mjs`, 3 pasadas × 4 albumes): 11 de 12 se revelan en 518–747 ms; la que no, la primera, con `next dev` compilando la ruta en frio. Es tiempo del servidor de desarrollo, no el cambio.
       - `ipad-h` 159 y 158 de 162: deslizar en `/albums` (el conocido de T0), y E1/E2 de `?diag` en `/album/america`. E1 con «pintados —» y E2 «decodificacion sin terminar en 1500 ms» ya estan en `evidencia/` de las specs 020 y 021.
     - `ipad-mini`, `iphone-h` e `ipad-h` corrieron antes del arreglo de anclaje y su CA6 paso (el scroll fijo de 2400 no cruzaba un texto). Con el arreglo los cubre `t4-anclaje.mjs` (`ipad-mini`), y el diagnostico con build del cierre los repite todos.
+- [x] **T5** · Correcciones de Javi tras T4 (2026-12-07)
+  - **Lo que pidio:**
+    - «The scramble text has to appear on every label»: la leyenda del atlas y el descriptor del landing cambiaban sin scramble;
+    - el bug de las etiquetas comprimidas al volver al landing (landing en ingles → About → ES → landing).
+  - **Causas:**
+    - Solo hacian scramble los textos de `<Texto>`; el descriptor (`tr("descriptor")`), `← Albums` del album y los cinco textos de la leyenda y los botones del atlas salen del diccionario sin `<Texto>`.
+    - `ScrambleText` mide la ranura de cada letra cuando cambia su texto (cambio de T3). En `/about` el landing esta montado con `display: none`: todas las ranuras median 0 px y se fijaban asi.
+  - **Hecho:**
+    - `src/motion/scrambleIdioma.ts`: ya no lo pide cada texto. `cambiarIdioma` arranca un `MutationObserver` sobre el documento (`observarCambio`), y en el layout effect del commit del idioma nuevo (`scrambleCambio`, desde `IdiomaControl`, tras sujetar la foto) se toman todos los nodos de texto que React cambio. Se hace scramble de los visibles, venga de donde venga el texto. Las etiquetas de `ScrambleText` hacen el suyo (`data-scramble-propio`). `<Texto>` vuelve a ser solo el texto.
+    - `src/motion/ScrambleText.tsx`: sin caja no mide; deja la medida pendiente y la toma un `ResizeObserver` cuando la etiqueta vuelve a tener caja (tras el layout, antes de pintar). Tampoco reproduce el scramble oculta.
+    - `scripts/lib/idioma.mjs`: dos comprobaciones nuevas. «Todo texto visible que cambia de idioma hace scramble» (mas de una escritura por nodo), en las 6 rutas. «landing → /about → otro idioma → landing: ninguna letra de la nav a 0 px», en escritorio.
+  - **Medido el 2026-12-07** (`next dev`). Scripts y salidas en el scratchpad: `t5-scramble.mjs`, `t5-etiquetas.mjs`, `2026-12-07_026-t5-*.txt` y `026-t5/landing-volver{,-antes}.png`.
+    - **En HEAD (`082c5f6`):**
+      - las etiquetas de vuelta en el landing, `Sobre mí`, `Álbumes` y `Créditos`, con todas las letras a 0 px;
+      - sin scramble en el landing (el descriptor), en el album (`← Álbumes`) y en el atlas (`Ubicación exacta`, `Aproximada (ciudad)`, el credito de OSM, `Ver todas las fotografías`, `Restablecer vista`).
+    - **Con el arreglo:**
+      - las etiquetas a 85, 78, 55 y 74 px, y se leen bien en la captura;
+      - todo texto visible cambiado hace scramble en las 6 rutas, en→es y es→en, en escritorio y en el iPhone.
+      - La seccion `idioma` sola: 75 de 75 en escritorio y 76 de 76 en el iPhone, en los dos idiomas. Reduced motion sigue sin scramble (18 escrituras, las de React).
 
 ## Cierre
 

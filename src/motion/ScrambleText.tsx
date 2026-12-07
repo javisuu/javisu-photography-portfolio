@@ -55,7 +55,10 @@ export default function ScrambleText({ text }: { text: string }) {
     setShownText(text);
     setDisplay(chars);
   }
+  const rootRef = useRef<HTMLSpanElement | null>(null);
   const charRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  /** A measurement skipped because the label had no box (below). */
+  const pendingRef = useRef(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const runningRef = useRef(false);
 
@@ -71,8 +74,21 @@ export default function ScrambleText({ text }: { text: string }) {
   // loading too, in case the initial measurement caught a fallback-font
   // swap-in width (same reasoning as AlbumPhotos' own document.fonts
   // .ready-driven remeasure).
+  //
+  // Spec 026: never while the label has no box. The landing stays mounted
+  // under `display: none` on every other route, and a change of language
+  // there changes its labels' text: measured then, every slot came out at
+  // 0 px and the letters piled up on the way back to `/`. So a measurement
+  // with no box is left pending, and the ResizeObserver below takes it as
+  // soon as the label is laid out again (after layout, before paint).
+  const measureRef = useRef<() => void>(() => {});
   useLayoutEffect(() => {
     function measure() {
+      if (!rootRef.current || rootRef.current.getClientRects().length === 0) {
+        pendingRef.current = true;
+        return;
+      }
+      pendingRef.current = false;
       charRefs.current.forEach((el) => {
         if (!el) return;
         el.style.width = "auto";
@@ -96,9 +112,20 @@ export default function ScrambleText({ text }: { text: string }) {
         el.style.width = `${width}px`;
       });
     }
+    measureRef.current = measure;
     measure();
     document.fonts?.ready.then(measure);
   }, [text]);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      if (pendingRef.current) measureRef.current();
+    });
+    ro.observe(root);
+    return () => ro.disconnect();
+  }, []);
 
   function stop() {
     if (intervalRef.current) clearInterval(intervalRef.current);
@@ -108,6 +135,9 @@ export default function ScrambleText({ text }: { text: string }) {
 
   function play() {
     if (reducedMotion) return;
+    // Hidden (the landing off `/`): nothing to see, and nothing to leave
+    // half-scrambled for when it shows again.
+    if (!rootRef.current || rootRef.current.getClientRects().length === 0) return;
     stop();
     runningRef.current = true;
 
@@ -160,7 +190,9 @@ export default function ScrambleText({ text }: { text: string }) {
   }
 
   return (
-    <span onMouseEnter={play} onMouseLeave={handleMouseLeave}>
+    // data-scramble-propio: the language-change scramble
+    // (src/motion/scrambleIdioma.ts) leaves this label to its own.
+    <span ref={rootRef} data-scramble-propio="" onMouseEnter={play} onMouseLeave={handleMouseLeave}>
       {display.map((ch, i) => (
         <span
           key={i}

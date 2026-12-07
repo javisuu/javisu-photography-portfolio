@@ -1,15 +1,18 @@
-// Spec 026 (T3): the scramble every <Texto> plays when the language changes.
+// Spec 026 (T3): the scramble every text plays when the language changes.
 // Same effect as the nav labels' hover (ScrambleText): each letter cycles
 // through random letters and the word resolves left to right. One loop for
 // every text on screen, ~600 ms in all.
 //
-// <Texto> renders a bare text node (no wrapper, so the layout is exactly the
-// plain string's), and React gives no ref to a text node. So the request is
-// the FINAL string: React has already committed it when the layout effects
-// run, and one walk over the document finds the text nodes that now hold it.
-// Only the visible ones scramble; the rest just keep their new text. The
-// loop writes `node.data` only — no transform, opacity or filter on any
-// element, so the blended <h1>'s ancestor chain is untouched.
+// Which texts: every text node React changes in the commit that applies the
+// new language, whoever renders it — <Texto>, a dictionary label (`t()`),
+// the landing's descriptor, the atlas legend. A MutationObserver watches the
+// document from the click (observarCambio, from cambiarIdioma) to that
+// commit's layout effects (scrambleCambio, from IdiomaControl), so no label
+// has to ask for it. Only the visible ones scramble; the rest just keep their
+// new text. ScrambleText labels play their own and are left out
+// (`data-scramble-propio`). The loop writes `node.data` only — no transform,
+// opacity or filter on any element, so the blended <h1>'s ancestor chain is
+// untouched.
 //
 // Writing a React-owned text node is safe as long as it ends on the value
 // React put there: React only writes a text node when its text prop
@@ -33,8 +36,7 @@ type Trabajo = {
 };
 
 let trabajos: Trabajo[] = [];
-let pedidos = new Set<string>();
-let programado = false;
+let observador: MutationObserver | null = null;
 let raf = 0;
 let inicio = 0;
 let ultimoTick = 0;
@@ -113,18 +115,12 @@ function marco(ahora: number) {
   }
 }
 
-function lanzar() {
-  programado = false;
-  const finales = pedidos;
-  pedidos = new Set();
+function lanzar(nodos: Set<Text>) {
   cancelar();
-  if (finales.size === 0) return;
-
   const nuevos: Trabajo[] = [];
-  const andador = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  for (let n = andador.nextNode(); n; n = andador.nextNode()) {
-    const nodo = n as Text;
-    if (!finales.has(nodo.data) || !visible(nodo)) continue;
+  for (const nodo of nodos) {
+    if (!nodo.isConnected || !nodo.data.trim() || nodo.parentElement?.closest("[data-scramble-propio]")) continue;
+    if (!visible(nodo)) continue;
     const final = nodo.data;
     const letras = [...final].reduce((k, c) => k + (esLetra(c) ? 1 : 0), 0);
     const paso = letras > 1 ? (DURACION_MS - VENTANA_MS) / (letras - 1) : 0;
@@ -148,15 +144,39 @@ function lanzar() {
 }
 
 /**
- * Asks for the scramble of every visible text node that now reads `final`.
- * Called from <Texto>'s layout effect after a change of language; every
- * request of one commit is gathered into a single walk and a single loop.
+ * Starts watching the document's text, just before the language changes
+ * (cambiarIdioma). React writes a changed text either into the same node
+ * (characterData) or, for an element whose only child is the string, as a
+ * new node (childList); both are taken.
+ */
+export function observarCambio() {
+  if (typeof window === "undefined") return;
+  observador?.disconnect();
+  observador = new MutationObserver(() => {});
+  observador.observe(document.body, { characterData: true, childList: true, subtree: true });
+}
+
+/**
+ * In the layout effects of the commit that applied the new language, before
+ * paint: stops watching and scrambles every visible text React changed.
  * Under `prefers-reduced-motion` the text just changes.
  */
-export function pedirScramble(final: string) {
-  if (typeof window === "undefined" || movimientoReducido()) return;
-  pedidos.add(final);
-  if (programado) return;
-  programado = true;
-  queueMicrotask(lanzar);
+export function scrambleCambio() {
+  if (!observador) return;
+  const registros = observador.takeRecords();
+  observador.disconnect();
+  observador = null;
+  if (movimientoReducido()) return;
+  const nodos = new Set<Text>();
+  for (const r of registros) {
+    if (r.type === "characterData" && r.target.nodeType === Node.TEXT_NODE) nodos.add(r.target as Text);
+    for (const n of r.addedNodes) {
+      if (n.nodeType === Node.TEXT_NODE) nodos.add(n as Text);
+      else if (n.nodeType === Node.ELEMENT_NODE) {
+        const andador = document.createTreeWalker(n, NodeFilter.SHOW_TEXT);
+        for (let t = andador.nextNode(); t; t = andador.nextNode()) nodos.add(t as Text);
+      }
+    }
+  }
+  lanzar(nodos);
 }

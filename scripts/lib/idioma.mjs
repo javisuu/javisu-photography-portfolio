@@ -326,6 +326,69 @@ export async function seccionIdioma({ browser, BASE, CTX, log, rule, addInv, rut
     await ctx.close();
   }
 
+  // ---------- scramble de todo texto que cambia (Javi, 2026-12-07) ----------
+  // Cada texto visible que React cambia al cambiar de idioma tiene que pasar
+  // por el scramble: mas de una escritura en el mismo nodo. Faltaban el
+  // descriptor del landing, `← Albums` y la leyenda del atlas, que no iban
+  // por <Texto>. Las etiquetas de ScrambleText hacen el suyo y se excluyen.
+  for (const ruta of rutas) {
+    const { ctx, p } = await abrir(ruta);
+    const movil = await esMovil(p);
+    if (movil) { await p.click("[data-menu-movil]").catch(() => {}); await p.waitForTimeout(450); }
+    await p.evaluate(() => {
+      window.__esc = new Map();
+      new MutationObserver((rs) => {
+        for (const r of rs) {
+          const ns = r.type === "characterData" ? [r.target] : [...r.addedNodes].filter((n) => n.nodeType === 3);
+          for (const n of ns) window.__esc.set(n, (window.__esc.get(n) || 0) + 1);
+        }
+      }).observe(document.body, { characterData: true, childList: true, subtree: true });
+    });
+    await p.evaluate((d) => document.querySelector(`[data-idioma-control${d.movil ? "=panel" : ""}] [data-idioma=${d.otro}]`)?.click(), { movil, otro });
+    await p.waitForTimeout(TRAS_CAMBIO);
+    const r = await p.evaluate(() => {
+      const vis = (n) => {
+        const e = n.parentElement;
+        if (!e || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+        const rg = document.createRange(); rg.selectNodeContents(n);
+        return [...rg.getClientRects()].some((q) => q.width > 0 && q.bottom > 0 && q.top < innerHeight && q.right > 0 && q.left < innerWidth);
+      };
+      const sin = []; let con = 0;
+      for (const [n, k] of window.__esc) {
+        if (!n.isConnected || !/\p{L}/u.test(n.data) || !vis(n) || n.parentElement.closest("[data-scramble-propio]")) continue;
+        if (k > 1) con += 1; else sin.push(n.data.slice(0, 40));
+      }
+      return { sin, con };
+    });
+    addInv(ruta, "idioma · todo texto visible que cambia de idioma hace scramble", r.sin.length === 0 && r.con > 0, `${r.con} con scramble${r.sin.length ? ` · sin: ${r.sin.join(" | ")}` : ""}`);
+    await ctx.close();
+  }
+
+  // ---------- vuelta al landing tras cambiar de idioma fuera (Javi) ----------
+  // El landing sigue montado y oculto en /about; sus etiquetas cambian de
+  // texto alli. ScrambleText media sus ranuras sin caja y volvian a 0 px:
+  // las letras amontonadas al volver. Escritorio (en movil no hay esa nav).
+  {
+    const { ctx, p } = await abrir("/");
+    if (!(await esMovil(p))) {
+      const ranuras = () => p.evaluate(() => {
+        const main = [...document.querySelectorAll("main")].find((m) => getComputedStyle(m).display !== "none");
+        const r = [...(main?.querySelectorAll("[data-scramble-propio] > span") ?? [])].filter((e) => e.textContent.trim());
+        return { n: r.length, ceros: r.filter((e) => e.offsetWidth < 2).map((e) => e.textContent).join("") };
+      });
+      await p.evaluate(() => [...document.querySelectorAll("main a")].find((a) => /\/about$/.test(a.getAttribute("href")) && a.getClientRects().length)?.click());
+      await p.waitForURL((u) => u.pathname === "/about", { timeout: 10000 }).catch(() => {});
+      await p.waitForTimeout(ESPERA);
+      await pulsar(p, otro);
+      const inicio = otro === "es" ? "/es" : "/";
+      await p.evaluate((h) => [...document.querySelectorAll(`a[href='${h}']`)].find((a) => a.getClientRects().length)?.click(), inicio);
+      await p.waitForTimeout(ESPERA_LANDING);
+      const r = await ranuras();
+      addInv("/", `idioma · landing -> /about -> ${otro.toUpperCase()} -> landing: ninguna letra de la nav a 0 px`, r.n >= 10 && !r.ceros, `${r.n} letras${r.ceros ? `, a 0 px: ${r.ceros}` : ""}`);
+    }
+    await ctx.close();
+  }
+
   // ---------- reduced motion: el texto cambia de golpe ----------
   {
     const { ctx, p } = await abrir("/about", { reducedMotion: "reduce" });
