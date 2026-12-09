@@ -142,6 +142,20 @@ Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores, con su co
   - **Hecho:** claves `creditsDerechos`, `descripcionAbout`, `descripcionAtlas` y `descripcionCredits` en `src/i18n/en.ts` y `es.ts` (el ingles, el de antes). Las tres paginas las leen con `t(idioma, ...)` y la linea con `<Texto>`; fuera los comentarios `PENDIENTE de Javi`.
   - **Medido el 2026-12-09** (`curl` a `next dev` en :3100, `2026-12-09_026-t7-textos.txt` en el scratchpad): en ingles, la misma descripcion y la misma linea que antes; en `/es`, las cuatro en espanol en el HTML del servidor. `tsc` y lint limpios.
 
+- [ ] **T8** · Defecto en produccion: volver al landing en ingles recargaba la pagina (2026-12-09)
+  - **Hallazgo:** el diagnostico contra el dominio publico tras la fusion (`3420917`) dio 4 errores de consola en ingles, todos `404` de `/?_rsc=...`. Salidas en el scratchpad: `2026-12-09_026-produccion-en.txt` (555 de 570) y `-es.txt` (565 de 570).
+    - Medido con `026-rsc-raiz.mjs` (`2026-12-09_026-rsc-raiz-produccion.txt`): `/about` → `/` por su enlace es una **recarga completa**; `/es/about` → `/es` y `/` → `/albums` son navegacion de cliente. El landing persistente se desmontaba al volver a el en ingles.
+    - Con `curl` a produccion: `/` con `RSC: 1` responde `text/html` (las demas rutas, `text/x-component`) y su prefetch de segmento, `404`; `/index.segments/_tree.segment.rsc` da 404 y `/en.segments/...`, 200. Vercel busca los datos de `/` en el prerender `/index`; la reescritura `/` → `/en` (`next.config.ts`) solo generaba `/en`.
+    - En local (`next start`) no pasa: es el enrutado de Vercel.
+  - **Hecho:**
+    - `src/app/page.tsx` de nuevo: `/` es una ruta propia, fuera de `[lang]`, que no pinta nada (el landing esta en el layout raiz), con los metadatos de `/en` (titulo, descripcion y `hreflang`, CA2). El layout raiz es el mismo, asi que el landing sigue sin desmontarse al cambiar de idioma (estructura B).
+    - `next.config.ts`: fuera la reescritura `/` → `/en`; las demas siguen.
+    - `scripts/lib/idioma.mjs`: comprobacion nueva, «/about -> landing por su enlace: navegacion de cliente, sin recargar», en los dos idiomas. Corre tambien con `--url`, que es donde se ve.
+  - **Medido el 2026-12-09:**
+    - `tsc`, lint y `next build` ok; el build genera `index.rsc` e `index.segments/`.
+    - `next start` local: `<title>`, descripcion, canonical y los tres `hreflang` de `/` iguales que antes; `/en` sigue con 308 a `/`; las tres navegaciones, de cliente (`2026-12-09_026-t8-local.txt`).
+    - **Pendiente:** la preview de Vercel de `fix/026-rsc-raiz`.
+
 ## Cierre
 
 - [x] Javi para su `npm run dev`. Diagnostico con build en escritorio (`--capturas-comparar` contra T0) y los perfiles, en los dos idiomas. Salidas en el scratchpad para copiar a `evidencia/`

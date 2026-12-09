@@ -12,8 +12,8 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return {
       beforeFiles: [],
+      // `/` is not rewritten: it has its own page, app/page.tsx (T8).
       afterFiles: [
-        { source: "/", destination: "/en" },
         {
           source:
             "/:ruta((?!en(?:/|$)|es(?:/|$)|_next/|photos/|atlas/local/|textures/|lab(?:/|$)|robots\.txt$|favicon\.ico$).*)",

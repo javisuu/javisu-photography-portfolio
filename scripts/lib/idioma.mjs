@@ -389,6 +389,28 @@ export async function seccionIdioma({ browser, BASE, CTX, log, rule, addInv, rut
     await ctx.close();
   }
 
+  // ---------- volver al landing sin recargar (T8) ----------
+  // En Vercel, la peticion RSC de `/` (reescrita a /en) volvia como HTML y
+  // el router hacia una carga completa: el landing persistente se desmontaba
+  // al volver a el en ingles. En local no pasaba; se mide con --url. Se usa
+  // el enlace visible al landing de /about (el `← Suquia` de escritorio).
+  {
+    const { ctx, p } = await abrir("/about");
+    const inicio = idioma === "es" ? "/es" : "/";
+    await p.evaluate(() => { window.__sinRecarga = 1; });
+    const hay = await p.evaluate((h) => {
+      const a = [...document.querySelectorAll(`a[href='${h}']`)].find((x) => x.getClientRects().length);
+      a?.click();
+      return !!a;
+    }, inicio);
+    if (hay) {
+      await p.waitForTimeout(ESPERA_LANDING);
+      const r = await p.evaluate(() => ({ ruta: location.pathname, sin: window.__sinRecarga === 1 }));
+      addInv("/", "idioma · /about -> landing por su enlace: navegacion de cliente, sin recargar", r.ruta === inicio && r.sin, `llega a ${r.ruta}${r.sin ? "" : " · RECARGA COMPLETA"}`);
+    }
+    await ctx.close();
+  }
+
   // ---------- reduced motion: el texto cambia de golpe ----------
   {
     const { ctx, p } = await abrir("/about", { reducedMotion: "reduce" });
