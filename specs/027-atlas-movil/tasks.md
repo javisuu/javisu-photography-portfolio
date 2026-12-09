@@ -30,9 +30,16 @@ Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores y se commi
     - `iphone`: el rojo esperado. CA2 sin `dvh`; CA10 buffer 1170 × 1299 (esperado 780 × 866); CA4 `VIEW ALL` × credito, `Close` × `+`, `RESET VIEW` visible; CA5 visor 110,0,280,664; CA7 miniaturas de 56 px; CA15 dos flechas; CA9 200 ms; CA8 sin gestos. Ok: CA2 sin scroll (la emulacion no tiene barras), CA3, la foto entera y reduced motion.
     - `iphone --horizontal`: el globo de hoy mide **110 px de alto** (canvas 0,231,750,110): el titulo de escritorio se come la pantalla. Con el visor abierto, el titulo y el subtitulo se cruzan con el pie de la foto.
     - `ipad --horizontal`: visor lateral a todo el alto y `RESET VIEW`: ok.
-- [ ] **T2** · Pagina: alto `100dvh`, titulo del frame, globo debajo
+- [x] **T2** · Pagina: alto `100dvh`, titulo del frame, globo debajo
   - **Fichero(s):** `src/app/[lang]/atlas/page.tsx`.
   - **Comprobacion:** CA2 y CA3 en los cuatro perfiles e `iphone-h`; CA1 (el traslado del `fontSize`); `navegacion` CA5 de la 025.
+  - **Hecho:** `movil:h-dvh` en el `<main>`; el titulo a 44/48 px a 16 px de los bordes (`movil-h:` 32/36 px, 47 px de lado); el `fontSize` en linea pasa a la clase `text-[length:clamp(40px,8vw,72px)]`.
+  - **Medido el 2026-12-09** (`2026-12-09_027-t2-*.txt`):
+    - CA2 (sin scroll, `100dvh` en el CSSOM) y CA3, ok en `iphone`, `iphone-max`, `ipad-mini`, `ipad` e `iphone-h`. El canvas empieza en 125 px (iPhone; antes 231) y en horizontal mide **261 px de alto (antes 110)**.
+    - CA1: las 7 capturas de escritorio iguales a la base, `atlas` y `atlas-visor` incluidas; tsc y lint ok; consola 0.
+    - `navegacion`, ok en la pasada completa del iPhone.
+    - La pasada de escritorio tuvo mas ruido de tiempos que T0 (CA8b/CA13/CA11 de `transicion`, CA15 del atlas con 1 frame largo) y B10 en los cuatro albumes con `scrollY` sin leer («—»): repetido **sin T2** (`git stash`), B10 falla igual (`2026-12-09_027-t2-b10-sin.txt`). Es el entorno (`next dev` compilando la ruta siguiente con la maquina cargada), no T2.
+    - De paso, la seccion `atlas-movil` mide los solapes con la caja del texto (un `Range`), no la del elemento: el `<h1>` de bloque daba «Atlas × +» con la palabra lejos del `+`.
 - [ ] **T3** · dpr del canvas como mucho 2 en movil
   - **Fichero(s):** `src/motion/Atlas.tsx` (`draw()`).
   - **Comprobacion:** CA10; CA11 frente a T0. Si `ipad-mini` no mejora, se anota y decide Javi.

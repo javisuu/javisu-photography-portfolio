@@ -53,7 +53,11 @@ export default function AtlasPage() {
   });
 
   return (
-    <main className="flex h-screen flex-col overflow-hidden">
+    // Spec 027: on mobile the page is the visible height (100dvh: on iOS
+    // Safari 100vh counts the area under its bars, so the atlas scrolled),
+    // with the frame's title block (Atlas.dc.html: 44/48 px, 16 px from the
+    // edges; the subtitle stays a tracked label, Javi's answer 1).
+    <main className="flex h-screen flex-col overflow-hidden movil:h-dvh">
       <div className="absolute inset-x-0 top-0 z-20 p-6 md:p-10 movil:hidden">
         <EnlaceLocal
           href="/"
@@ -63,14 +67,11 @@ export default function AtlasPage() {
         </EnlaceLocal>
       </div>
 
-      <div className="shrink-0 px-6 pb-6 pt-28 md:px-16 md:pt-40">
-        <h1
-          className="font-medium leading-none text-[#111]"
-          style={{ fontSize: "clamp(40px, 8vw, 72px)" }}
-        >
+      <div className="shrink-0 px-6 pb-6 pt-28 md:px-16 md:pt-40 movil:px-4 movil:pb-4 movil:pt-4 movil-h:px-[47px] movil-h:pb-2 movil-h:pt-3">
+        <h1 className="text-[length:clamp(40px,8vw,72px)] font-medium leading-none text-[#111] movil:text-[44px] movil:leading-[48px] movil-h:text-[32px] movil-h:leading-[36px]">
           <Texto {...par("atlasTitulo")} />
         </h1>
-        <p className="mt-4 text-[13px] uppercase tracking-[0.18em] text-[#666]">
+        <p className="mt-4 text-[13px] uppercase tracking-[0.18em] text-[#666] movil:mt-1.5">
           <Texto {...subtitulo} />
         </p>
       </div>

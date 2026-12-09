@@ -72,7 +72,11 @@ const solapes = (p, extra) =>
     const els = [];
     for (const e of [...(main?.querySelectorAll("h1,p,span,a,button") ?? []), ...(hoja ? hoja.querySelectorAll("span,a,button,p") : [])]) {
       if (!conTexto(e) || !vis(e)) continue;
-      const b = e.getBoundingClientRect();
+      // La caja del texto, no la del elemento: un <h1> de bloque ocupa todo
+      // el ancho aunque su palabra quede lejos del `+`.
+      const r = document.createRange();
+      r.selectNodeContents(e);
+      const b = r.getBoundingClientRect();
       if (b.width < 1 || b.height < 1) continue;
       if (hoja && !hoja.contains(e) && dentro(b, hb)) continue; // tapado por la hoja
       els.push({ e, b, n: e.textContent.trim().slice(0, 24) });
