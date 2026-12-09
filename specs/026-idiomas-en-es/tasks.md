@@ -137,6 +137,11 @@ Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores, con su co
     - `/about`, `/credits` y `/albums`: `position: absolute`, como antes.
     - `tsc` y lint limpios.
 
+- [x] **T7** · Los cuatro textos que faltaban en espanol (2026-12-09)
+  - **Aprobados por Javi el 2026-12-09** («ok» a la propuesta): la linea de derechos de `/credits` y las descripciones de `/about`, `/atlas` y `/credits`, que no estaban en `textos.md` y salian en ingles en `/es`.
+  - **Hecho:** claves `creditsDerechos`, `descripcionAbout`, `descripcionAtlas` y `descripcionCredits` en `src/i18n/en.ts` y `es.ts` (el ingles, el de antes). Las tres paginas las leen con `t(idioma, ...)` y la linea con `<Texto>`; fuera los comentarios `PENDIENTE de Javi`.
+  - **Medido el 2026-12-09** (`curl` a `next dev` en :3100, `2026-12-09_026-t7-textos.txt` en el scratchpad): en ingles, la misma descripcion y la misma linea que antes; en `/es`, las cuatro en espanol en el HTML del servidor. `tsc` y lint limpios.
+
 ## Cierre
 
 - [x] Javi para su `npm run dev`. Diagnostico con build en escritorio (`--capturas-comparar` contra T0) y los perfiles, en los dos idiomas. Salidas en el scratchpad para copiar a `evidencia/`

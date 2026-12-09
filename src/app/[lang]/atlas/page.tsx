@@ -7,11 +7,9 @@ import { getOrderedAlbums, getPhotosByAlbum } from "@/data/photos";
 import { atlasTour } from "@/lib/atlasTour";
 import Atlas, { type AtlasMark } from "@/motion/Atlas";
 
-// Spec 026: the description below has no approved Spanish yet (textos.md
-// doesn't list it), so it stays in English in both — PENDIENTE de Javi.
 export async function generateMetadata({ params }: PageProps<"/[lang]/atlas">): Promise<Metadata> {
   const idioma = comoIdioma((await params).lang);
-  return metadatosDe(idioma, "/atlas", "tituloAtlas", "A map of every place these photographs were taken.");
+  return metadatosDe(idioma, "/atlas", "tituloAtlas", t(idioma, "descripcionAtlas"));
 }
 
 export default function AtlasPage() {

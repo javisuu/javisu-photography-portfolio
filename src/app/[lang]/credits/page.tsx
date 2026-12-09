@@ -1,14 +1,12 @@
 import type { Metadata } from "next";
-import { par } from "@/i18n";
+import { par, t } from "@/i18n";
 import EnlaceLocal from "@/i18n/EnlaceLocal";
 import { comoIdioma, metadatosDe } from "@/i18n/metadatos";
 import Texto from "@/i18n/Texto";
 
-// Spec 026: the description below has no approved Spanish yet (textos.md
-// doesn't list it), so it stays in English in both — PENDIENTE de Javi.
 export async function generateMetadata({ params }: PageProps<"/[lang]/credits">): Promise<Metadata> {
   const idioma = comoIdioma((await params).lang);
-  return metadatosDe(idioma, "/credits", "tituloCredits", "Colophon for the SUQUIA photography portfolio.");
+  return metadatosDe(idioma, "/credits", "tituloCredits", t(idioma, "descripcionCredits"));
 }
 
 const GITHUB_URL = "https://github.com/javisuu/javisu-photography-portfolio";
@@ -38,12 +36,7 @@ export default function CreditsPage() {
         >
           <Texto {...par("creditsRepositorio")} />
         </a>
-        {/* Spec 026: this line is not in textos.md, so it has no approved
-            Spanish yet and stays in English in both — PENDIENTE de Javi. */}
-        <p className="text-[#888]">
-          All photographs © 2026 Javier Suárez Suquía. All rights reserved. Not
-          to be reproduced without permission.
-        </p>
+        <p className="text-[#888]"><Texto {...par("creditsDerechos")} /></p>
       </div>
     </main>
   );

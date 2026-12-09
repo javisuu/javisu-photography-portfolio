@@ -1,15 +1,13 @@
 import type { Metadata } from "next";
-import { par } from "@/i18n";
+import { par, t } from "@/i18n";
 import EnlaceLocal from "@/i18n/EnlaceLocal";
 import { comoIdioma, metadatosDe } from "@/i18n/metadatos";
 import Texto from "@/i18n/Texto";
 // import Image from "next/image"; // for the optional portrait slot below
 
-// Spec 026: the description below has no approved Spanish yet (textos.md
-// doesn't list it), so it stays in English in both — PENDIENTE de Javi.
 export async function generateMetadata({ params }: PageProps<"/[lang]/about">): Promise<Metadata> {
   const idioma = comoIdioma((await params).lang);
-  return metadatosDe(idioma, "/about", "tituloAbout", "About Javier Suquia, photographer.");
+  return metadatosDe(idioma, "/about", "tituloAbout", t(idioma, "descripcionAbout"));
 }
 
 // Javi's bio (textos.md, approved 2026-12-04), in both languages.
