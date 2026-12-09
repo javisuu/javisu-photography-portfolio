@@ -127,16 +127,20 @@ export default function IdiomaControl({
 
 /**
  * The desktop control on every route but the landing, where it sits after
- * ATLAS inside the landing's own fixed header. Absolute, not fixed, like
- * the `← Suquia` of the other pages: it scrolls away with the page instead
- * of floating over the photos. Hidden on mobile (the panel has its own).
+ * ATLAS inside the landing's own fixed header. Absolute, like the
+ * `← Suquia` of the other pages: it scrolls away with the page. On an
+ * album page it stays fixed instead, over the photos (Javi, 2026-12-09:
+ * «in album page should appear fixed during the page»); above the GL
+ * canvas (z-0). Hidden on mobile (the panel has its own).
  */
 export function IdiomaCabecera() {
-  if (useRutaSinIdioma() === "/") return null;
+  const ruta = useRutaSinIdioma();
+  if (ruta === "/") return null;
+  const fijo = ruta.startsWith("/album/");
   return (
     // The same box as the other pages' `← Suquia` header (p-6 md:p-10, the
     // 16 px line box around a 13 px inline label), mirrored to the right.
-    <div className="absolute right-0 top-0 z-20 p-6 md:p-10 movil:hidden">
+    <div className={`${fijo ? "fixed" : "absolute"} right-0 top-0 z-20 p-6 md:p-10 movil:hidden`}>
       <span className="text-[13px] tracking-[0.22em]">
         <IdiomaControl variante="cabecera" />
       </span>

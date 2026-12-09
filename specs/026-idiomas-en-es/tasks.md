@@ -87,7 +87,7 @@ Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores, con su co
     - **`curl` del proxy:** documento con `Accept-Language: es` → 307 a `/es` y cookie `es`; con `en` → 200 y cookie `en`; cookie `es` → 307; cookie `en` con `Accept-Language: es` → 200; `sec-fetch-dest: empty` → 200.
     - **Diagnostico de escritorio** (`--capturas-comparar 026-capturas-base`): consola a 0, 538 de 562. Los 18 de tiempo estan en la lista de T0 (duraciones de `transicion`, B10, CA15 del atlas). Capturas: `landing` cambia solo en la caja de `ATLAS EN | ES` (1259,44,138,14); `album`, `atlas`, `albums` y `album-sol-final`, por el control arriba a la derecha y los textos de T2 (pendiente la base de CA1).
     - **Diagnostico `iphone`:** consola a 0, 209 de 211. Los 2 son duraciones de `carrusel-movil` en `/albums` (despliegue 562,6 ms en 450–550; fundido reducido 233,3 ms en 170–230), con la maquina lenta (entrada del escritorio en 567 ms). **Repetido: 211 de 211** (`2026-12-07_026-t3-diag-iphone-2.txt`): ruido de tiempos, no se repite.
-  - **Pendiente de Javi:** que el control de escritorio suba con la pagina fuera del landing (hoy) o quede fijo, sobre las fotos.
+  - **Decidido por Javi (2026-12-09), ver T6:** fijo en la pagina de album; en las demas rutas sube con la pagina.
 - [x] **T4** · Diagnostico en los dos idiomas
   - **Fichero(s):** `diagnostico.mjs` (`--idioma`), `navegacion.mjs`, `idioma.mjs`.
   - **Comprobacion:** CA10 en los cinco perfiles e `iphone`/`ipad --horizontal`, con y sin `--idioma es`.
@@ -127,6 +127,15 @@ Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores, con su co
       - las etiquetas a 85, 78, 55 y 74 px, y se leen bien en la captura;
       - todo texto visible cambiado hace scramble en las 6 rutas, en→es y es→en, en escritorio y en el iPhone.
       - La seccion `idioma` sola: 75 de 75 en escritorio y 76 de 76 en el iPhone, en los dos idiomas. Reduced motion sigue sin scramble (18 escrituras, las de React).
+
+- [x] **T6** · El control de escritorio, fijo en el album (2026-12-09)
+  - **Lo que pidio:** «the en es is good, however in album page should appear fixed during the page as now it is only at the header, only that».
+  - **Hecho:** `src/components/IdiomaControl.tsx`, `IdiomaCabecera`: `fixed` en `/album/*`, `absolute` en el resto, con la misma caja (`right-0 top-0 z-20 p-6 md:p-10`). Queda por encima del canvas GL del album (`z-0`, `src/motion/AlbumPhotos.tsx:359`). En movil sigue oculto: el idioma esta en el panel.
+  - **Medido el 2026-12-09** (`next dev` en :3100, 1440 × 900). Script y salida en el scratchpad: `t6-fijo.mjs`, `2026-12-09_026-t6-fijo.txt` y `026-t6/album-bajado.png`.
+    - `/album/america` y `/album/sol`: tras bajar 3600 px, el `ES` sigue a 43 px del borde superior, visible y sin nada encima en su punto; `position: fixed`.
+    - Un clic en `ES` con la pagina bajada lleva a `/es/album/america` con `scrollY` igual (3600).
+    - `/about`, `/credits` y `/albums`: `position: absolute`, como antes.
+    - `tsc` y lint limpios.
 
 ## Cierre
 
