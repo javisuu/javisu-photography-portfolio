@@ -22,7 +22,8 @@ import type { Bilingue, CaptureData, PlacePrecision } from "@/data/photos";
 import { useEnIdioma, useT } from "@/i18n/hooks";
 import atlasZones from "@/data/atlas-zones.json";
 import AtlasViewer, { atlasViewerWidth, toDMS } from "@/components/AtlasViewer";
-import { esMovilAlCargar } from "@/lib/movil";
+import AtlasHoja from "@/components/AtlasHoja";
+import { esMovilAlCargar, useModoAtlas } from "@/lib/movil";
 
 export type AtlasMark = {
   src: string;
@@ -572,6 +573,8 @@ export default function Atlas({ marks }: { marks: AtlasMark[] }) {
   const pinTargetRef = useRef<{ index: number; since: number } | null>(null);
   const lastPinRef = useRef<{ src: string; x: number; y: number } | null>(null);
 
+  // Spec 027: which viewer, from the live mobile queries.
+  const modo = useModoAtlas();
   const reducedMotionRef = useRef(reducedMotion);
   useEffect(() => {
     reducedMotionRef.current = reducedMotion;
@@ -1577,8 +1580,28 @@ export default function Atlas({ marks }: { marks: AtlasMark[] }) {
 
       {/* Photo viewer (spec 016) — replaces the old cluster list panel
           and the single photo's jump to its album. */}
-      {viewer && (
+      {viewer && modo === "escritorio" && (
         <AtlasViewer marks={marks} index={viewer.index} width={viewerW} onIndex={showTourPhoto} onClose={() => setViewer(null)} />
+      )}
+      {/* Spec 027: on mobile, the sheet (bottom in portrait, right in phone
+          landscape). It carries the OpenStreetMap credit while it is open. */}
+      {viewer && modo !== "escritorio" && (
+        <AtlasHoja
+          modo={modo}
+          marks={marks}
+          index={viewer.index}
+          onIndex={showTourPhoto}
+          onClose={() => setViewer(null)}
+          credito={
+            <>
+              {tr("osmAntes")}
+              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="hover:text-[#666]">
+                {tr("osmNombre")}
+              </a>
+              {tr("osmDespues")}
+            </>
+          }
+        />
       )}
 
       {/* Legend + reset control. The OpenStreetMap credit is required by
@@ -1589,7 +1612,10 @@ export default function Atlas({ marks }: { marks: AtlasMark[] }) {
           beside it can sit on the first row. Each item is wrapped so the
           desktop row keeps the same gaps (8 px, and 8 + 12 before the
           second). */}
-      <div data-atlas-leyenda className="pointer-events-none absolute bottom-4 left-4 flex flex-col gap-1.5 md:bottom-6 md:left-6 movil:gap-1">
+      <div
+        data-atlas-leyenda
+        className={`pointer-events-none absolute bottom-4 left-4 flex flex-col gap-1.5 md:bottom-6 md:left-6 movil:gap-1 ${viewer ? "movil:hidden" : ""}`}
+      >
         <div className="flex items-center gap-2 text-[12px] text-[#666] movil:flex-col movil:items-start movil:gap-1 movil:leading-[18px]">
           <span className="flex items-center gap-2">
             <svg width="10" height="10" aria-hidden>
@@ -1619,7 +1645,7 @@ export default function Atlas({ marks }: { marks: AtlasMark[] }) {
       </div>
 
       <div
-        style={viewer ? { right: viewerW + 24 } : undefined}
+        style={viewer && modo === "escritorio" ? { right: viewerW + 24 } : undefined}
         className="absolute bottom-4 right-4 flex items-center gap-6 text-[12px] uppercase tracking-[0.14em] text-[#666] md:bottom-6 md:right-6 movil:bottom-9 movil:right-[9px]"
       >
         {/* The tour's entrance (spec 016, amendment 3): the viewer on the

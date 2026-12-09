@@ -38,3 +38,32 @@ const enServidor = () => null;
 export function useEsMovil(): boolean | null {
   return useSyncExternalStore(sinSuscripcion, esMovilAlCargar, enServidor);
 }
+
+/**
+ * Spec 027: the atlas's viewer, by the LIVE media queries — the same
+ * strings as the CSS, so JS and layout always agree, even when a tablet
+ * rotates (an iPad loaded in portrait and turned must get the side viewer
+ * back, as its CSS does). `"hoja"`: the bottom sheet (`movil:`, portrait);
+ * `"hoja-h"`: the sheet on the right (`movil-h:`, phone landscape);
+ * `"escritorio"`: the side viewer of spec 016, also on the server.
+ */
+export type ModoAtlas = "escritorio" | "hoja" | "hoja-h";
+
+function modoAtlasAhora(): ModoAtlas {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return "escritorio";
+  if (window.matchMedia(MOVIL_H_QUERY).matches) return "hoja-h";
+  if (window.matchMedia(MOVIL_QUERY).matches) return "hoja";
+  return "escritorio";
+}
+
+function suscribirModoAtlas(aviso: () => void) {
+  const consultas = [window.matchMedia(MOVIL_QUERY), window.matchMedia(MOVIL_H_QUERY)];
+  for (const c of consultas) c.addEventListener("change", aviso);
+  return () => {
+    for (const c of consultas) c.removeEventListener("change", aviso);
+  };
+}
+
+export function useModoAtlas(): ModoAtlas {
+  return useSyncExternalStore(suscribirModoAtlas, modoAtlasAhora, () => "escritorio");
+}

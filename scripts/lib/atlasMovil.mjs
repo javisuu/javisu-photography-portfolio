@@ -54,6 +54,16 @@ const estado = (p) =>
   });
 
 /** Abre la hoja con `VIEW ALL PHOTOGRAPHS` (el recorrido, foto 1). */
+/** Cierra la hoja (su `Close`) o, fuera de movil, el visor lateral (su
+    boton con aria-label, el primero). Con un if, no con `??`: `click()`
+    devuelve undefined, y la segunda mitad pulsaba una miniatura de la hoja,
+    que la volvia a abrir. */
+const cerrarVisor = (p) =>
+  p.evaluate(() => {
+    const cerrar = document.querySelector("[data-atlas-hoja-cerrar]") ?? document.querySelector("[data-atlas-viewer] button[aria-label]");
+    cerrar?.click();
+  });
+
 async function abrirRecorrido(p) {
   await p.evaluate(() => document.querySelector("[data-atlas-tour]")?.click());
   await p.waitForTimeout(ESPERA_HOJA);
@@ -262,7 +272,7 @@ export async function seccionAtlasMovil({ browser, BASE, CTX, log, rule, addInv,
     return pg.evaluate(() => window.__animHoja ?? []);
   };
   {
-    await p.evaluate(() => document.querySelector("[data-atlas-hoja-cerrar]")?.click() ?? document.querySelector("[data-atlas-viewer] button[aria-label]")?.click());
+    await cerrarVisor(p);
     await p.waitForTimeout(ESPERA_GESTO);
     const anims = await animacionesAlAbrir(p);
     const entrada = anims.find((a) => a.transform);
@@ -302,7 +312,7 @@ export async function seccionAtlasMovil({ browser, BASE, CTX, log, rule, addInv,
     }
     // Close.
     await abrirRecorrido(p);
-    await p.evaluate(() => document.querySelector("[data-atlas-hoja-cerrar]")?.click() ?? document.querySelector("[data-atlas-viewer] button[aria-label]")?.click());
+    await cerrarVisor(p);
     await p.waitForTimeout(ESPERA_GESTO);
     const cerradaClose = !(await estado(p)).hoja;
     notas.push(`Close: ${cerradaClose ? "cierra" : "no cierra"}`);

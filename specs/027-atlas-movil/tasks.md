@@ -60,9 +60,20 @@ Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores y se commi
     - CA4 en reposo y sin `RESET VIEW`, ok en `iphone` (`en` y `es`), `iphone-max`, `ipad-mini --idioma es` e `iphone --horizontal`.
     - CA1: las 7 capturas de escritorio iguales a la base, en las dos pasadas.
     - La primera pasada de escritorio (613/639) fallo ademas en el primer vuelo de `transicion` (America), con la pagina del album sin cargar («pagina —»); repetida, 621/639, solo la familia de entorno de T2 y T3 (`-escritorio-2.txt`).
-- [ ] **T5** · La hoja inferior, fija y sin animacion
+- [x] **T5** · La hoja inferior, fija y sin animacion
   - **Fichero(s):** `src/lib/movil.ts` (`useModoAtlas`), `src/components/AtlasHoja.tsx` (nuevo), `src/motion/Atlas.tsx`.
   - **Comprobacion:** CA5, CA7, CA15 y CA4 con la hoja abierta (`en` y `es`); CA1, incluida `atlas-visor`; `ipad --horizontal` con el visor lateral.
+  - **Hecho:**
+    - `useModoAtlas()` (`src/lib/movil.ts`): `useSyncExternalStore` sobre las dos consultas, en vivo; `"escritorio"` en el servidor;
+    - `src/components/AtlasHoja.tsx`: abajo al 56 % del alto (vertical) o a la derecha a la mitad del ancho (horizontal); asa, `Close` de 44 px y contador; la foto entera; titulo, lugar y enlace al album; la linea de coordenadas y camara solo si cabe sin achicar la foto (`ResizeObserver`); miniaturas de 36 px; sin flechas; Esc cierra y las flechas del teclado pasan de foto; el credito de OSM pegado a la hoja;
+    - `Atlas.tsx` monta la hoja o el visor lateral segun el modo; con la hoja abierta la leyenda se oculta y `VIEW ALL` no se desplaza.
+  - **Medido el 2026-12-09** (`2026-12-09_027-t5-*.txt`):
+    - CA5 (CA14 en horizontal), CA7 (foto entera, miniaturas de 36 px, sin barra), CA15 (sin flechas) y CA4 con la hoja abierta: ok en `iphone` (`en`, `es`), `iphone-max`, `ipad-mini`, `ipad --idioma es` e `iphone --horizontal` (`en`, `es`). La linea de coordenadas no sale en la primera foto en ningun perfil: no cabe sin achicarla.
+    - `ipad --horizontal`: visor lateral y `RESET VIEW` (CA1).
+    - CA1: las 7 capturas de escritorio iguales, `atlas-visor` incluida.
+    - En rojo, lo de las tareas siguientes: CA6 (T6), CA9 entrada y CA8 deslizar/arrastrar (T7).
+    - La seccion decia «Close: no cierra»: `el.click() ?? otro.click()` ejecutaba las dos mitades (`click()` devuelve undefined) y la segunda pulsaba una miniatura, que reabria la hoja. Corregido (`cerrarVisor`); ahora Close cierra y el globo gira con `scrollY` 0.
+    - **Pendiente de cerrar:** el primer vuelo de `transicion` (America) fallo en 2 de 5 pasadas de escritorio (T4 primera y T5) con la pagina del album sin compilar a tiempo en `next dev`; en las otras tres, ok. Se repite contra `next build` en el cierre.
 - [ ] **T6** · El globo se centra encima de la hoja
   - **Fichero(s):** `src/motion/Atlas.tsx` (`centerShiftRef` con x/y, `desplazamientoVisor`).
   - **Comprobacion:** CA6 en 3 fotos del recorrido; CA1 y la seccion `atlas` de escritorio.
