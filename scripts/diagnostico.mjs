@@ -2243,14 +2243,21 @@ if (CAP && !deviceMode && !only) {
   const capRoutes = [["landing", "/", {}], ...(album ? [["album", album, {}]] : []), ["atlas", "/atlas", { reducedMotion: "reduce" }],
     ["album-america-final", "/album/america", { final: true }], ["album-sol-final", "/album/sol", { final: true }],
     // Spec 024: el carrusel en reposo, que la tira movil no debe tocar.
-    ["albums", "/albums", {}]];
-  for (const [name, route, { final, ...opts }] of capRoutes) {
+    ["albums", "/albums", {}],
+    // Spec 027 (T0): el atlas con el visor abierto, en la primera foto del
+    // recorrido; con reduced motion el globo salta sin vuelo.
+    ["atlas-visor", "/atlas", { reducedMotion: "reduce", visor: true }]];
+  for (const [name, route, { final, visor, ...opts }] of capRoutes) {
     const ctx = await browser.newContext({ ...CTX, ...opts });
     const p = await ctx.newPage();
     await p.goto(BASE + route, { waitUntil: "load" }).catch(() => {});
     await p.waitForTimeout(CAP_SETTLE_MS);
     if (final) {
       await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)).catch(() => {});
+      await p.waitForTimeout(CAP_SETTLE_MS);
+    }
+    if (visor) {
+      await p.click("[data-atlas-tour]").catch(() => {});
       await p.waitForTimeout(CAP_SETTLE_MS);
     }
     const shot = await p.screenshot({ type: "png" }).catch(() => null);
