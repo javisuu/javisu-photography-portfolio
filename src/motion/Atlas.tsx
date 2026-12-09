@@ -1546,7 +1546,7 @@ export default function Atlas({ marks }: { marks: AtlasMark[] }) {
           screen coordinates of the hovered mark. */}
       {hoveredSingle && hoveredCluster && !isDragging && (
         <div
-          className={`pointer-events-none absolute z-10 flex max-w-[220px] gap-3 bg-[#FAFAFA] p-2 shadow-sm ${
+          className={`pointer-events-none absolute z-10 flex max-w-[220px] gap-3 bg-[#FAFAFA] p-2 shadow-sm movil:hidden ${
             reducedMotion ? "" : "transition-opacity duration-150"
           }`}
           style={{
@@ -1584,18 +1584,27 @@ export default function Atlas({ marks }: { marks: AtlasMark[] }) {
       {/* Legend + reset control. The OpenStreetMap credit is required by
           the ODbL for the local coastline masks (spec 016); it lives here,
           with the legend, and only on the atlas (Javi, 2026-11-01). */}
-      <div className="pointer-events-none absolute bottom-4 left-4 flex flex-col gap-1.5 md:bottom-6 md:left-6">
-        <div className="flex items-center gap-2 text-[12px] text-[#666]">
-          <svg width="10" height="10" aria-hidden>
-            <circle cx="5" cy="5" r="4" fill={COLOR_MARK} />
-          </svg>
-          <span>{tr("atlasExacta")}</span>
-          <svg width="10" height="10" aria-hidden className="ml-3">
-            <circle cx="5" cy="5" r="4" fill="none" stroke={COLOR_MARK} strokeWidth="1" />
-          </svg>
-          <span>{tr("atlasAproximada")}</span>
+      {/* Spec 027: on mobile, one column of three rows as in the frame
+          (exact, approximate, credit), with fixed line boxes so the button
+          beside it can sit on the first row. Each item is wrapped so the
+          desktop row keeps the same gaps (8 px, and 8 + 12 before the
+          second). */}
+      <div data-atlas-leyenda className="pointer-events-none absolute bottom-4 left-4 flex flex-col gap-1.5 md:bottom-6 md:left-6 movil:gap-1">
+        <div className="flex items-center gap-2 text-[12px] text-[#666] movil:flex-col movil:items-start movil:gap-1 movil:leading-[18px]">
+          <span className="flex items-center gap-2">
+            <svg width="10" height="10" aria-hidden>
+              <circle cx="5" cy="5" r="4" fill={COLOR_MARK} />
+            </svg>
+            <span>{tr("atlasExacta")}</span>
+          </span>
+          <span className="ml-3 flex items-center gap-2 movil:ml-0">
+            <svg width="10" height="10" aria-hidden>
+              <circle cx="5" cy="5" r="4" fill="none" stroke={COLOR_MARK} strokeWidth="1" />
+            </svg>
+            <span>{tr("atlasAproximada")}</span>
+          </span>
         </div>
-        <span className="text-[11px] text-[#A8A8A8]">
+        <span data-atlas-osm className="text-[11px] text-[#A8A8A8] movil:leading-4">
           {tr("osmAntes")}
           <a
             href="https://www.openstreetmap.org/copyright"
@@ -1611,16 +1620,16 @@ export default function Atlas({ marks }: { marks: AtlasMark[] }) {
 
       <div
         style={viewer ? { right: viewerW + 24 } : undefined}
-        className="absolute bottom-4 right-4 flex items-center gap-6 text-[12px] uppercase tracking-[0.14em] text-[#666] md:bottom-6 md:right-6"
+        className="absolute bottom-4 right-4 flex items-center gap-6 text-[12px] uppercase tracking-[0.14em] text-[#666] md:bottom-6 md:right-6 movil:bottom-9 movil:right-[9px]"
       >
         {/* The tour's entrance (spec 016, amendment 3): the viewer on the
             first photo of the whole archive, the globe flying to it. */}
         {!viewer && marks.length > 0 && (
-          <button type="button" data-atlas-tour onClick={openTour} className="uppercase hover:text-[#111]">
+          <button type="button" data-atlas-tour onClick={openTour} className="uppercase hover:text-[#111] movil:flex movil:min-h-11 movil:items-center movil:px-[7px]">
             {tr("atlasVerTodas")}
           </button>
         )}
-        <button type="button" onClick={resetToDefault} className="uppercase hover:text-[#111]">
+        <button type="button" data-atlas-reset onClick={resetToDefault} className="uppercase hover:text-[#111] movil:hidden">
           {tr("atlasRestablecer")}
         </button>
       </div>

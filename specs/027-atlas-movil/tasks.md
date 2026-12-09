@@ -48,9 +48,18 @@ Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores y se commi
     - CA10 y la invariante del buffer, ok en `iphone` (780 × 1078, antes 1170 × 1617), `iphone-max` (860 × 1267) e `ipad-mini` (1536 × 1837, ya a dpr 2).
     - CA11 (`next build` + `next start`, cpu x4): arrastre en `iphone-max` **9 → 2 frames > 50 ms** (pellizco 4 → 3); en `ipad-mini` **57 → 55** (pellizco 28 → 33): no mejora, como era de esperar a dpr 2. **Anotado para Javi.**
     - CA1: las 7 capturas de escritorio iguales a la base; tsc y lint ok, consola 0. Fallos de tiempos y B10, la familia de entorno de T2.
-- [ ] **T4** · Reposo: leyenda, credito, `VIEW ALL` y fuera `RESET VIEW`
+- [x] **T4** · Reposo: leyenda, credito, `VIEW ALL` y fuera `RESET VIEW`
   - **Fichero(s):** `src/motion/Atlas.tsx`, solo clases `movil:` y `data-*`.
   - **Comprobacion:** CA4 en reposo, en `en` y `es`; `navegacion` CA3 de la 025; CA1.
+  - **Hecho:**
+    - la leyenda, en una columna de tres filas en movil (`data-atlas-leyenda`, `data-atlas-osm`); cada elemento envuelto para que la fila de escritorio guarde sus huecos (8 px, y 8 + 12 antes del segundo);
+    - `VIEW ALL PHOTOGRAPHS`, un objetivo de 44 px a 9 px del borde, sobre la fila del credito;
+    - `RESET VIEW` (`data-atlas-reset`) y la vista previa al pasar por encima, `movil:hidden`.
+    - La leyenda se oculta con la hoja abierta en T5, no aqui: con el visor de hoy se iria el credito de OSM.
+  - **Medido el 2026-12-09** (`2026-12-09_027-t4-*.txt`):
+    - CA4 en reposo y sin `RESET VIEW`, ok en `iphone` (`en` y `es`), `iphone-max`, `ipad-mini --idioma es` e `iphone --horizontal`.
+    - CA1: las 7 capturas de escritorio iguales a la base, en las dos pasadas.
+    - La primera pasada de escritorio (613/639) fallo ademas en el primer vuelo de `transicion` (America), con la pagina del album sin cargar («pagina —»); repetida, 621/639, solo la familia de entorno de T2 y T3 (`-escritorio-2.txt`).
 - [ ] **T5** · La hoja inferior, fija y sin animacion
   - **Fichero(s):** `src/lib/movil.ts` (`useModoAtlas`), `src/components/AtlasHoja.tsx` (nuevo), `src/motion/Atlas.tsx`.
   - **Comprobacion:** CA5, CA7, CA15 y CA4 con la hoja abierta (`en` y `es`); CA1, incluida `atlas-visor`; `ipad --horizontal` con el visor lateral.
