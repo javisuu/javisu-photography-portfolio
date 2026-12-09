@@ -24,6 +24,7 @@ import { seccionLandingMovil } from "./lib/landingMovil.mjs";
 import { seccionNotasMovil, medirCajasNotas, compararCajasNotas } from "./lib/notasMovil.mjs";
 import { seccionAlbumMovil, medirCajasAlbum, compararCajasAlbum } from "./lib/albumMovil.mjs";
 import { seccionCarruselMovil } from "./lib/carruselMovil.mjs";
+import { seccionAtlasMovil } from "./lib/atlasMovil.mjs";
 import { parseIdioma, instalarIdioma, sinIdioma, rutaEn, texto } from "./lib/rutasIdioma.mjs";
 import { seccionIdioma } from "./lib/idioma.mjs";
 import { fotosVistas, lineaVistas, perderContextos, calidadLanding, CREATE_IMAGE_BITMAP_RECHAZA, CREATE_IMAGE_BITMAP_VACIO_DESDE_IMG, CREATE_IMAGE_BITMAP_VACIO_SIEMPRE, ESPERA_RED_MS } from "./lib/fallos-gl.mjs";
@@ -317,7 +318,7 @@ for (const route of routes) {
   await page.goto(BASE + route, { waitUntil: "load" }).catch((e) => { msgs.push({ type: "error", text: `goto: ${e.message}` }); logPending(); });
   await page.waitForTimeout(SETTLE_MS);
 
-  const m = await page.evaluate(() => {
+  const m = await page.evaluate((movilQuery) => {
     const vis = (el) => getComputedStyle(el).display !== "none";
     const r = { vw: innerWidth, vh: innerHeight, dpr: devicePixelRatio };
     r.mains = document.querySelectorAll("main").length;
@@ -360,18 +361,19 @@ for (const route of routes) {
                         .map((w, i) => i).length;
     // canvas del <main> visible. Un canvas fijo (GLSurface, position:fixed
     // inset-0) cubre el viewport; uno en flujo (atlas) cubre su propia caja.
-    // GLSurface limita el dpr a 2 (GLSurface.tsx:219), el atlas no
-    // (Atlas.tsx:505); el harness corre a dpr 1, asi que hoy da igual.
+    // GLSurface limita el dpr a 2 (GLSurface.tsx:219). El atlas, desde la
+    // spec 027, tambien en movil (Atlas.tsx, draw()); en escritorio no.
     const cv = main?.querySelector("canvas");
     if (cv) {
       const fixed = getComputedStyle(cv).position === "fixed";
-      const d = fixed ? Math.min(devicePixelRatio || 1, 2) : devicePixelRatio || 1;
+      const movil = matchMedia(movilQuery).matches;
+      const d = fixed || movil ? Math.min(devicePixelRatio || 1, 2) : devicePixelRatio || 1;
       const box = fixed ? [innerWidth, innerHeight] : [cv.clientWidth, cv.clientHeight];
       r.canvas = { fixed, buffer: [cv.width, cv.height], css: [cv.clientWidth, cv.clientHeight],
                    expected: box.map((v) => Math.round(v * d)) };
     }
     return r;
-  }).catch((e) => ({ evalError: e.message }));
+  }, MOVIL).catch((e) => ({ evalError: e.message }));
 
   log(JSON.stringify(m, null, 2));
   results.console[route] = msgs.filter((x) => x.type === "error").length;
@@ -647,7 +649,8 @@ if (deviceMode && (!only || only === "/atlas")) {
     const k = single ?? all.sort(near)[0];
     return { x: c.left + k.x, y: c.top + k.y, srcs: k.srcs, single: !!single };
   }).catch(() => null);
-  const viewerOpen = () => p.evaluate(() => !!document.querySelector(".atlas-viewer")).catch(() => false);
+  // Spec 027: la hoja movil no lleva la clase .atlas-viewer; las dos, el atributo.
+  const viewerOpen = () => p.evaluate(() => !!document.querySelector("[data-atlas-viewer]")).catch(() => false);
   let target = null;
   for (let tap = 1; tap <= VIEWER_MAX_TAPS && !(await viewerOpen()); tap++) {
     target = await pick();
@@ -661,7 +664,7 @@ if (deviceMode && (!only || only === "/atlas")) {
     addInv("/atlas", "tocar una marca abre el visor", false, "sin marcas");
   } else {
     const v = await p.evaluate(() => {
-      const el = document.querySelector(".atlas-viewer");
+      const el = document.querySelector("[data-atlas-viewer]");
       if (!el) return null;
       const b = el.getBoundingClientRect();
       return { box: [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)], right: Math.round(b.right), bottom: Math.round(b.bottom),
@@ -846,6 +849,13 @@ if (deviceMode && (!only || only.startsWith("/album/"))) {
 // sigue el carrusel de escritorio.
 if (deviceMode && (!only || only === "/albums")) {
   await seccionCarruselMovil({ browser, BASE, CTX, log, rule, addInv });
+}
+// ---------- atlas-movil ----------
+// Spec 027: /atlas en movil, la hoja inferior (scripts/lib/atlasMovil.mjs).
+// Solo con --dispositivo; fuera de movil (iPad en horizontal) comprueba que
+// sigue el visor lateral.
+if (deviceMode && (!only || only === "/atlas")) {
+  await seccionAtlasMovil({ browser, BASE, CTX, log, rule, addInv, motor: DEV.motor });
 }
 // ---------- idioma ----------
 // Spec 026 (T4): CA2 a CA9 en el idioma del run, cambiando al otro con el

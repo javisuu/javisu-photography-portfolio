@@ -4,19 +4,32 @@
 
 Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores y se commitea al verificarse. En cada tarea que toca `src/`, ademas de sus CA: CA1 (escritorio a 0 px contra `027-capturas-base`) e `iphone` sin fallos nuevos.
 
-- [ ] **T0** · Linea base
+- [x] **T0** · Linea base
   - **Fichero(s):** `scripts/diagnostico.mjs`, solo la captura nueva `atlas-visor` en `capRoutes` (clic en `[data-atlas-tour]`, con reduced motion). Commit propio antes de guardar la base. Sin `src/`.
   - **Comprobacion** (con build y sin `npm run dev`):
     - escritorio con `--capturas-guardar <scratchpad>/027-capturas-base`, y una segunda pasada con `--capturas-comparar` que salga igual;
     - `iphone`, `iphone-max`, `ipad-mini`, `ipad`, `iphone --horizontal` e `ipad --horizontal`, en ingles y con `--idioma es`;
     - CA11: `--dispositivo iphone-max --cpu 4 --fluidez-atlas --medir /atlas` y lo mismo con `ipad-mini`, contra `next start` local + `--url`;
     - anotar el buffer del canvas en el iPhone, `scrollHeight` frente a `innerHeight`, y la familia de ruido de tiempos de la T0 de la 025/026.
-- [ ] **T1** · Seccion `atlas-movil` del diagnostico (primero la prueba; hoy sale en rojo)
+  - **Medido el 2026-12-09** sobre `0a33c5f` (con la T8 de la 026). Salidas `2026-12-09_027-t0-*.txt` y `027-capturas-base/` en el scratchpad.
+    - **Escritorio** (con build): tsc, lint y build ok, consola 0, 625 de 629; la segunda pasada, 635 de 639, con las 7 capturas iguales a la base (`atlas-visor` 0 px). Los 4 fallos, CA11 reduced de `transicion` (401–501 ms), de la lista de ruido de T0.
+    - **Moviles:**
+      - `iphone`, `iphone-max` (288/288) e `iphone-h` (278/278), en `en` y `es`;
+      - `ipad-mini` 288/289 (`en`: fundido reduced de `carrusel-movil`, 233 ms; `es`: apertura del panel, 328 ms);
+      - `ipad` 285/289 en `en` y 287/289 en `es`: tiempos de `carrusel-movil` (553–554 ms, 233 ms), «la vertical pierde ancho» (104 px) y CA9 de `album-movil`, todos de la familia de T0 de la 024/025;
+      - `ipad-h` 167/170: deslizar en `/albums` (el conocido) y E1 de `?diag` sin muestras.
+    - **CA11** (`next start` en :3102, cpu x4, `--fluidez-atlas`): arrastre de 2 s con **9 frames > 50 ms en `iphone-max`** y **57 en `ipad-mini`** (pellizco: 4 y 28). La primera corrida dio `ruta invalida` por la conversion de rutas de Git Bash; repetida con `MSYS_NO_PATHCONV=1`.
+- [x] **T1** · Seccion `atlas-movil` del diagnostico (primero la prueba; hoy sale en rojo)
   - **Fichero(s):**
     - `scripts/lib/atlasMovil.mjs` (nuevo, con la forma de `albumMovil.mjs`);
     - `scripts/diagnostico.mjs`: montarla en modo dispositivo; «visor del atlas» con `[data-atlas-viewer]`; la invariante del buffer con `min(dpr, 2)` en movil.
   - **Mide:** CA2 a CA10, CA14 y CA15; fuera de movil (`ipad --horizontal`), la parte de CA1.
   - **Comprobacion:** corre en los seis perfiles; sobre el codigo de hoy, el rojo esperado (CA2 sin `dvh`, CA4 con `VIEW ALL` pisando el credito, CA5 con el visor lateral, CA10 a dpr 3 en el iPhone); escritorio sin cambios.
+  - **Hecho:** `scripts/lib/atlasMovil.mjs`; en `scripts/diagnostico.mjs`, la seccion montada en modo dispositivo, «visor del atlas» con `[data-atlas-viewer]` y la invariante del buffer con `min(dpr, 2)` tambien para el canvas del atlas en movil.
+  - **Medido el 2026-12-09** sobre el codigo de hoy (`--medir /atlas`, `2026-12-09_027-t1-*.txt`):
+    - `iphone`: el rojo esperado. CA2 sin `dvh`; CA10 buffer 1170 × 1299 (esperado 780 × 866); CA4 `VIEW ALL` × credito, `Close` × `+`, `RESET VIEW` visible; CA5 visor 110,0,280,664; CA7 miniaturas de 56 px; CA15 dos flechas; CA9 200 ms; CA8 sin gestos. Ok: CA2 sin scroll (la emulacion no tiene barras), CA3, la foto entera y reduced motion.
+    - `iphone --horizontal`: el globo de hoy mide **110 px de alto** (canvas 0,231,750,110): el titulo de escritorio se come la pantalla. Con el visor abierto, el titulo y el subtitulo se cruzan con el pie de la foto.
+    - `ipad --horizontal`: visor lateral a todo el alto y `RESET VIEW`: ok.
 - [ ] **T2** · Pagina: alto `100dvh`, titulo del frame, globo debajo
   - **Fichero(s):** `src/app/[lang]/atlas/page.tsx`.
   - **Comprobacion:** CA2 y CA3 en los cuatro perfiles e `iphone-h`; CA1 (el traslado del `fontSize`); `navegacion` CA5 de la 025.
