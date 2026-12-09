@@ -22,6 +22,7 @@ import type { Bilingue, CaptureData, PlacePrecision } from "@/data/photos";
 import { useEnIdioma, useT } from "@/i18n/hooks";
 import atlasZones from "@/data/atlas-zones.json";
 import AtlasViewer, { atlasViewerWidth, toDMS } from "@/components/AtlasViewer";
+import { esMovilAlCargar } from "@/lib/movil";
 
 export type AtlasMark = {
   src: string;
@@ -918,7 +919,11 @@ export default function Atlas({ marks }: { marks: AtlasMark[] }) {
     const vp = viewportSizeRef.current;
     if (!canvas || !ctx || vp.width === 0) return false;
 
-    const dpr = window.devicePixelRatio || 1;
+    // Spec 027 (M5): on mobile the buffer stops at dpr 2 — an iPhone's 3
+    // more than doubled the pixels to fill for no visible gain at this dot
+    // size. Desktop keeps the device's dpr (the diagnostic's invariant).
+    const dprReal = window.devicePixelRatio || 1;
+    const dpr = esMovilAlCargar() ? Math.min(dprReal, 2) : dprReal;
     const w = vp.width;
     const h = vp.height;
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {

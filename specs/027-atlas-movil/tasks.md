@@ -40,9 +40,14 @@ Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores y se commi
     - `navegacion`, ok en la pasada completa del iPhone.
     - La pasada de escritorio tuvo mas ruido de tiempos que T0 (CA8b/CA13/CA11 de `transicion`, CA15 del atlas con 1 frame largo) y B10 en los cuatro albumes con `scrollY` sin leer («—»): repetido **sin T2** (`git stash`), B10 falla igual (`2026-12-09_027-t2-b10-sin.txt`). Es el entorno (`next dev` compilando la ruta siguiente con la maquina cargada), no T2.
     - De paso, la seccion `atlas-movil` mide los solapes con la caja del texto (un `Range`), no la del elemento: el `<h1>` de bloque daba «Atlas × +» con la palabra lejos del `+`.
-- [ ] **T3** · dpr del canvas como mucho 2 en movil
+- [x] **T3** · dpr del canvas como mucho 2 en movil
   - **Fichero(s):** `src/motion/Atlas.tsx` (`draw()`).
   - **Comprobacion:** CA10; CA11 frente a T0. Si `ipad-mini` no mejora, se anota y decide Javi.
+  - **Hecho:** en `draw()`, `dpr = esMovilAlCargar() ? Math.min(dpr, 2) : dpr` (el unico uso del dpr en el atlas).
+  - **Medido el 2026-12-09** (`2026-12-09_027-t3-*.txt`):
+    - CA10 y la invariante del buffer, ok en `iphone` (780 × 1078, antes 1170 × 1617), `iphone-max` (860 × 1267) e `ipad-mini` (1536 × 1837, ya a dpr 2).
+    - CA11 (`next build` + `next start`, cpu x4): arrastre en `iphone-max` **9 → 2 frames > 50 ms** (pellizco 4 → 3); en `ipad-mini` **57 → 55** (pellizco 28 → 33): no mejora, como era de esperar a dpr 2. **Anotado para Javi.**
+    - CA1: las 7 capturas de escritorio iguales a la base; tsc y lint ok, consola 0. Fallos de tiempos y B10, la familia de entorno de T2.
 - [ ] **T4** · Reposo: leyenda, credito, `VIEW ALL` y fuera `RESET VIEW`
   - **Fichero(s):** `src/motion/Atlas.tsx`, solo clases `movil:` y `data-*`.
   - **Comprobacion:** CA4 en reposo, en `en` y `es`; `navegacion` CA3 de la 025; CA1.
