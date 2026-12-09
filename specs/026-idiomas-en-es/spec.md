@@ -1,6 +1,6 @@
 # Spec 026 · Version EN | ES
 
-- **Estado:** Aprobada (Javi, 2026-12-04: «si»); enmienda 1, CA2 (Javi, 2026-12-06: «ve con B»)
+- **Estado:** Implementada (2026-12-09; CA11, Javi en el iPhone 13 y el iPad mini sobre la preview de `22378e1`: «ok»). Aprobada (Javi, 2026-12-04: «si»); enmienda 1, CA2 (Javi, 2026-12-06: «ve con B»)
 - **Fecha:** 2026-12-04
 - **Requiere decision de Javi:** Si (motivo: GLSurface y scroll infinito del landing, si cambiar de idioma lo desmonta; texto junto al wordmark; todas las traducciones son de Javi)
 

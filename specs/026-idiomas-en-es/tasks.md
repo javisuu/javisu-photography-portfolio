@@ -160,8 +160,8 @@ Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores, con su co
     - `iphone-h` 277/277;
     - `ipad-h` 167/169: solo deslizar en `/albums`, con y sin reduced motion (el conocido de T0).
     - Ningun fallo de la seccion `idioma` en ninguna pasada.
-- [ ] Push de la rama (Javi) y preview de Vercel. CA11: Javi en el iPhone 13 y el iPad mini
-  - Push de Javi hasta `ab047b3` (T6), 2026-12-09. Falta CA11.
+- [x] Push de la rama (Javi) y preview de Vercel. CA11: Javi en el iPhone 13 y el iPad mini
+  - Push de Javi hasta `22378e1`, 2026-12-09. CA11: Javi, sobre esa preview, «ok» (2026-12-09).
 - [x] `CLAUDE.md` (rutas bajo `[lang]`, diccionarios, `photos.ts` bilingue), `docs/design-spec-v2.md` (§6 y el control) y `docs/ESTADO.md` actualizados
   - 2026-12-09: `CLAUDE.md`, «Two languages» en Architecture rules; design spec §6 (el control en el panel), §7 nuevo (idiomas), «Open items» 3 y changelog; `ESTADO.md`, cabecera, Build (cierre de la 026), Proximos pasos 2, Esperando a y registro.
-- [ ] Estado de `spec.md` → Implementada
+- [x] Estado de `spec.md` → Implementada (2026-12-09)
