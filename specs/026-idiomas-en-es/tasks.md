@@ -142,7 +142,7 @@ Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores, con su co
   - **Hecho:** claves `creditsDerechos`, `descripcionAbout`, `descripcionAtlas` y `descripcionCredits` en `src/i18n/en.ts` y `es.ts` (el ingles, el de antes). Las tres paginas las leen con `t(idioma, ...)` y la linea con `<Texto>`; fuera los comentarios `PENDIENTE de Javi`.
   - **Medido el 2026-12-09** (`curl` a `next dev` en :3100, `2026-12-09_026-t7-textos.txt` en el scratchpad): en ingles, la misma descripcion y la misma linea que antes; en `/es`, las cuatro en espanol en el HTML del servidor. `tsc` y lint limpios.
 
-- [ ] **T8** · Defecto en produccion: volver al landing en ingles recargaba la pagina (2026-12-09)
+- [x] **T8** · Defecto en produccion: volver al landing en ingles recargaba la pagina (2026-12-09)
   - **Hallazgo:** el diagnostico contra el dominio publico tras la fusion (`3420917`) dio 4 errores de consola en ingles, todos `404` de `/?_rsc=...`. Salidas en el scratchpad: `2026-12-09_026-produccion-en.txt` (555 de 570) y `-es.txt` (565 de 570).
     - Medido con `026-rsc-raiz.mjs` (`2026-12-09_026-rsc-raiz-produccion.txt`): `/about` → `/` por su enlace es una **recarga completa**; `/es/about` → `/es` y `/` → `/albums` son navegacion de cliente. El landing persistente se desmontaba al volver a el en ingles.
     - Con `curl` a produccion: `/` con `RSC: 1` responde `text/html` (las demas rutas, `text/x-component`) y su prefetch de segmento, `404`; `/index.segments/_tree.segment.rsc` da 404 y `/en.segments/...`, 200. Vercel busca los datos de `/` en el prerender `/index`; la reescritura `/` → `/en` (`next.config.ts`) solo generaba `/en`.
@@ -154,7 +154,11 @@ Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores, con su co
   - **Medido el 2026-12-09:**
     - `tsc`, lint y `next build` ok; el build genera `index.rsc` e `index.segments/`.
     - `next start` local: `<title>`, descripcion, canonical y los tres `hreflang` de `/` iguales que antes; `/en` sigue con 308 a `/`; las tres navegaciones, de cliente (`2026-12-09_026-t8-local.txt`).
-    - **Pendiente:** la preview de Vercel de `fix/026-rsc-raiz`.
+    - **En produccion** (Javi fusiono `fix/026-rsc-raiz` en `main`, `13b4935`, 2026-12-09):
+      - `/` con `RSC: 1` responde `text/x-component` y su prefetch de segmento 200 (antes `text/html` y 404);
+      - `026-rsc-raiz.mjs`: las tres navegaciones, de cliente (`2026-12-09_026-t8-produccion.txt`);
+      - la comprobacion nueva, en la pasada lanzada antes del despliegue: `FALLA ... RECARGA COMPLETA` (`2026-12-09_026-t8-antes-produccion.txt:313`); despues, ok;
+      - diagnostico `--url` del dominio publico: **571 de 571 en ingles y 571 de 571 con `--idioma es`, consola a 0** (`2026-12-09_026-t8-produccion-en.txt`, `-es.txt`).
 
 ## Cierre
 
