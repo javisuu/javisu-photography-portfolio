@@ -111,6 +111,7 @@ Perfiles: `iphone`, `iphone-max`, `ipad-mini`, `ipad` (en vertical, todos `movil
 2. **Contenido de la hoja** («vale»): sin flechas `‹ ›`, porque se desliza la foto. Coordenadas y linea de camara en una linea pequeña bajo el lugar, si caben sin achicar la foto (CA15).
 3. **`RESET VIEW`** («fuera del todo»): no sale en movil, ni en reposo ni con la hoja abierta. En escritorio y en el iPad en horizontal sigue igual.
 4. **Telefono en horizontal** («hazlo en esta, me gusta»): dentro de esta spec. Hoja a la derecha a todo el alto, que deja al menos la mitad del ancho de globo; se cierra arrastrandola a la derecha (CA14).
+5. **Tamaño del globo** («globo como hoy»): el de hoy (`0.42 · min(ancho, alto)`, `src/motion/Atlas.tsx:711`), no el del frame (~520 px de diametro en 390). La logica del globo queda fuera, como dice la spec.
 
 ## Preguntas abiertas
 
