@@ -26,9 +26,19 @@
     - `ipad-mini` (768 × 1024, 520u de alto): R = 91,1 px; **una sola banda por lado**, de 40,3 px. Se enseña a Javi.
     - A mitad de un deslizamiento, la que llega crece, la que se va se pliega, y la consola queda sin errores.
   - **CA1:** escritorio 636 de 639 (3 fallos de CA11 reduced de `transicion`, ruido de T0), las 7 capturas a 0 px y `medir-carrusel --comparar` a 0 px en los cuatro pasos. **CA2:** `ipad --horizontal`, 9 de 9 (`2026-12-10_028-t2-*.txt`).
-- [ ] **T3** · Medida de la 028: CA3 a CA7 en `carrusel-movil`
+- [x] **T3** · Medida de la 028: CA3 a CA7 en `carrusel-movil`
   - Fichero(s): `scripts/lib/carruselMovil.mjs`
   - Comprobacion: CA3 a CA10 en los cuatro perfiles moviles; antes de T2 (con `git stash`) CA3, CA4 y CA6 fallan
+  - **Hecho:**
+    - **CA3:** la abierta como antes; cada banda, en la posicion y con el alto que da la formula de la rueda (con el radio de la sonda), y su velo.
+    - **CA4:** ninguna banda cortada por el borde ni por encima del `+`, tambien con 80 px menos de alto.
+    - **CA5:** nombre a 12u del borde izquierdo de la banda, blanco; numero en `#888888`, detras.
+    - **CA6:** `+` `#111111` en `/albums` y en `/`.
+    - **CA7:** en los deslizamientos lentos, en cada frame las bandas cerradas de cada lado menguan al alejarse, y ninguna cambia mas de un cuarto de banda entre dos frames.
+    - Las laminas que la rueda pliega del todo (ocultas, 0,01 px) no cuentan como visibles.
+  - **Medido** (`next dev`, `2026-12-10_028-t3-*.txt`):
+    - `iphone`, `iphone-max`, `ipad-mini` e `ipad`: **21 de 21** cada uno. En CA7, el mayor cambio de alto entre frames va de 0,6 a 1,6 px (tope de 7 a 15). CA11 (`next dev`): 0 frames > 50 ms.
+    - **Sin T2** (la tira y el menu de `5d085c5`, en el `iphone`): 13 de 21. Fallan CA3, CA4 (las dos), CA5, CA6 y CA7. CA8 tambien falla, porque la medida ya usa el paso nuevo de 48u.
 - [ ] **T4** · Javi ve las capturas y la rueda en el movil (preview) y ajusta `R` o el ancho si hace falta
 
 ## Cierre
