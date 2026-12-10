@@ -2,11 +2,16 @@
 
 - **Plan:** `plan.md` (2026-12-10)
 
-- [ ] **T0** · Linea base
+- [x] **T0** · Linea base
   - Comprobacion: `--capturas-guardar <scratchpad>/028-capturas-base` en escritorio; `medir-carrusel.mjs --geometria --comparar evidencia/2026-10-26_012-geometria-ref.json`; `--dispositivo iphone|iphone-max|ipad-mini|ipad` e `ipad --horizontal`. Los frames > 50 ms del deslizamiento (CA11) los cuenta T1; la base de CA11 se mide con el codigo de hoy, con `next start` y `iphone-max --cpu 4`
-- [ ] **T1** · Medida: la seccion `carrusel-movil` cuenta los frames > 50 ms de los deslizamientos (solo log, para CA11)
+- [x] **T1** · Medida: la seccion `carrusel-movil` cuenta los frames > 50 ms de los deslizamientos (solo log, para CA11)
   - Fichero(s): `scripts/lib/carruselMovil.mjs`
   - Comprobacion: corre contra el codigo de hoy (base de CA11)
+  - **Medido T0 + T1** (2026-12-10, `2026-12-10_028-t0-*.txt`, capturas en `028-capturas-base/` y geometria en `028-geometria-base.json`, en el scratchpad):
+    - **Escritorio** (con build): consola 0 y 625 de 629. Los 4 fallos son CA11 reduced de `transicion` (402–450 ms), de la lista de ruido.
+    - `medir-carrusel --geometria`: base guardada. La referencia de la 012 (`evidencia/2026-10-26_012-geometria-ref.json`) no esta en `evidencia/`, asi que se compara contra esta base.
+    - **Movil:** `iphone`, `iphone-max`, `ipad-mini` e `ipad` dan 20 de 20 cada uno; `ipad --horizontal`, 9 de 9 (CA4 de la 024, carrusel de escritorio).
+    - **CA11** (`next start`, `iphone-max --cpu 4`): 2056 frames en los deslizamientos y **0 de mas de 50 ms**, el peor de 16,8 ms. Sin CPU x4 (`next dev`): 0 en los cuatro perfiles.
 - [ ] **T2** · La rueda: geometria nueva, proyeccion, nombres a la izquierda, `+` negro
   - Fichero(s): `src/motion/TiraAlbumesMovil.tsx`, `src/components/movil/MenuMovil.tsx`
   - Comprobacion: capturas en `iphone`, `iphone-max` e `ipad-mini`, en reposo y a mitad de un deslizamiento; CA2; escritorio a 0 px (CA1)

@@ -290,13 +290,28 @@ const estado = (p) => p.evaluate(() => window.__tira?.estado ?? null).catch(() =
 // Un deslizamiento de `px` (positivo, hacia arriba) a `vel` px por toque de
 // 16 ms, centrado en la abierta. Devuelve el registro y el instante en que
 // se levanta el dedo.
+// Spec 028, CA11: los frames de cada deslizamiento, para contar los de mas
+// de 50 ms (solo log; se compara con la linea base a mano).
+const FRAME_LARGO_MS = 50;
+const fluidez = { frames: 0, largos: 0, peor: 0 };
+function contarFrames(reg) {
+  for (let i = 1; i < reg.length; i++) {
+    const dt = reg[i].t - reg[i - 1].t;
+    fluidez.frames++;
+    if (dt > FRAME_LARGO_MS) fluidez.largos++;
+    fluidez.peor = Math.max(fluidez.peor, dt);
+  }
+}
+
 async function deslizar(p, cdp, x, c0, px, vel, espera) {
   await grabar(p);
   const pasos = Math.max(2, Math.ceil(Math.abs(px) / vel));
   await touchSwipe(cdp, { x, y: c0 + px / 2 }, { x, y: c0 - px / 2 }, { steps: pasos, stepMs: 16 });
   const suelta = await ahora(p);
   await p.waitForTimeout(espera);
-  return { reg: await parar(p), suelta };
+  const reg = await parar(p);
+  contarFrames(reg);
+  return { reg, suelta };
 }
 
 // CA8 de un deslizamiento lento: el cambio llega a medio paso, con la
@@ -453,6 +468,8 @@ async function gestos({ browser, BASE, CTX, log, addInv }) {
     addInv("/albums", "carrusel-movil · CA10 circular, 4 pasos vuelven al de partida", !e10.length, e10.join("; "));
   }
   await ctx.close();
+  log(`  CA11 (028) deslizamientos: ${fluidez.frames} frames · > ${FRAME_LARGO_MS} ms: ${fluidez.largos} · peor ${r1(fluidez.peor)} ms`);
+  fluidez.frames = fluidez.largos = fluidez.peor = 0;
 
   // CA9 con reduced motion: fundido de 200 ms, sin escala.
   {
