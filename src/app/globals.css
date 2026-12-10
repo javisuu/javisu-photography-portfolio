@@ -194,6 +194,64 @@ body {
     animation: none;
   }
 }
+/* The atlas's mobile sheet (spec 027, src/components/AtlasHoja.tsx; it
+   only mounts under the mobile queries, so nothing here reaches desktop).
+   It rises from the bottom (portrait) or slides in from the right (phone
+   landscape) in 380 ms; under reduced motion it fades in instead. A new
+   photo slides in from the side it was swiped towards in 240 ms
+   (--atlas-dx), or just fades under reduced motion. */
+@keyframes atlas-hoja-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes atlas-hoja-h-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes atlas-fundido-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes atlas-hoja-foto-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--atlas-dx, 0px));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.atlas-hoja {
+  animation: atlas-hoja-in 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.atlas-hoja[data-atlas-hoja="h"] {
+  animation-name: atlas-hoja-h-in;
+}
+.atlas-hoja-foto {
+  animation: atlas-hoja-foto-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .atlas-hoja,
+  .atlas-hoja[data-atlas-hoja="h"] {
+    animation: atlas-fundido-in 200ms ease-out;
+  }
+  .atlas-hoja-foto {
+    animation: atlas-fundido-in 240ms ease-out;
+  }
+}
 /* The viewer's thumbnail strip scrolls (it keeps the current photo
    centred by itself), but shows no scrollbar (Javi, 2026-11-02). */
 .atlas-strip {

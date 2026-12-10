@@ -20,11 +20,17 @@
 //   under the place, only if they fit without shrinking the photo (CA15).
 // - The OpenStreetMap credit (ODbL, required) rides on the sheet's outer
 //   edge while it is open, over the globe, as in the frame.
+// - Motion (globals.css, `.atlas-hoja`): in 380 ms, out in 260 ms before
+//   onClose; a fade under reduced motion. Gestures: swipe the photo
+//   sideways to change photo (40 px); drag the sheet down (portrait) or
+//   right from anywhere but the photo (landscape) a quarter of its size, or
+//   flick it, to close. The axis locks after 10 px; the strip keeps its
+//   native scroll.
 
 import Image from "next/image";
 import EnlaceLocal from "@/i18n/EnlaceLocal";
 import { useEnIdioma, useT } from "@/i18n/hooks";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import type { AtlasMark } from "@/motion/Atlas";
 import { toDMS } from "@/components/AtlasViewer";
 
@@ -39,7 +45,20 @@ const MINIATURA_HUECO = 6;
 const LUGAR_HUECO = 16; // between places, as AtlasViewer's wider gap
 const META_ALTO = 18; // the small line: 16 px line box + 2 px above
 
+// Gestures (spec 027, T7). The sheet is a sibling of the globe's container,
+// not its child, so none of these pointers reach the globe's handlers.
+const BLOQUEO_PX = 10; // direction lock: the axis is decided after 10 px
+const UMBRAL_FOTO_PX = 40; // a horizontal swipe on the photo changes photo
+const UMBRAL_CIERRE = 0.25; // dragging a quarter of the sheet closes it…
+const CIERRE_RAPIDO_PX_MS = 0.5; // …or a flick faster than this (and > 40 px)
+const SALIDA_MS = 260;
+const VUELTA_MS = 200;
+const ENTRADA_FOTO_PX = 24; // the new photo comes in from this far aside
+
 const pad2 = (n: number) => String(n).padStart(2, "0");
+const reducido = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+type Gesto = { id: number; x0: number; y0: number; t0: number; zona: "foto" | "hoja"; eje: "x" | "y" | null };
 
 export default function AtlasHoja({
   modo,
@@ -63,6 +82,12 @@ export default function AtlasHoja({
   const horizontal = modo === "hoja-h";
   const tiraRef = useRef<HTMLDivElement>(null);
   const cajaFotoRef = useRef<HTMLDivElement>(null);
+  const hojaRef = useRef<HTMLElement>(null);
+  const gestoRef = useRef<Gesto | null>(null);
+  const cerrandoRef = useRef(false);
+  // Which side the photo was left towards (1: to the next, -1: back); 0
+  // until the first change, so the photo doesn't animate as the sheet opens.
+  const [sentido, setSentido] = useState(0);
 
   // Keep the current thumbnail centred in the strip, as AtlasViewer does.
   const centradaRef = useRef(false);
@@ -76,15 +101,98 @@ export default function AtlasHoja({
     centradaRef.current = true;
   }, [index]);
 
+  function irA(i: number, s: number) {
+    setSentido(s);
+    onIndex(i);
+  }
+  const siguiente = () => irA((index + 1) % marks.length, 1);
+  const anterior = () => irA((index - 1 + marks.length) % marks.length, -1);
+
+  // The way out: the sheet leaves the way it came (or fades, reduced
+  // motion), from wherever a drag left it, and only then closes.
+  function cerrar() {
+    const hoja = hojaRef.current;
+    if (cerrandoRef.current) return;
+    cerrandoRef.current = true;
+    if (!hoja) return onClose();
+    const fuera = horizontal ? "translateX(100%)" : "translateY(100%)";
+    const salida = reducido()
+      ? hoja.animate([{ opacity: 1 }, { opacity: 0 }], { duration: SALIDA_MS / 2, easing: "ease-in", fill: "forwards" })
+      : hoja.animate([{ transform: hoja.style.transform || "none" }, { transform: fuera }], {
+          duration: SALIDA_MS,
+          easing: "cubic-bezier(0.4, 0, 1, 1)",
+          fill: "forwards",
+        });
+    salida.finished.then(onClose, onClose);
+  }
+
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-      else if (many && e.key === "ArrowRight") onIndex((index + 1) % marks.length);
-      else if (many && e.key === "ArrowLeft") onIndex((index - 1 + marks.length) % marks.length);
+      if (e.key === "Escape") cerrar();
+      else if (many && e.key === "ArrowRight") siguiente();
+      else if (many && e.key === "ArrowLeft") anterior();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [index, many, marks.length, onIndex, onClose]);
+  });
+
+  // How far a drag pulls the sheet towards closing, or null if this drag
+  // doesn't close: down anywhere but the strip (portrait); right from the
+  // handle, header or text, never the photo, which changes photo (landscape).
+  function tiron(g: Gesto, dx: number, dy: number): number | null {
+    if (!horizontal && g.eje === "y") return Math.max(0, dy);
+    if (horizontal && g.eje === "x" && g.zona === "hoja") return Math.max(0, dx);
+    return null;
+  }
+
+  function onPointerDown(e: PointerEvent<HTMLElement>) {
+    if (cerrandoRef.current || gestoRef.current) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    const t = e.target as HTMLElement;
+    if (t.closest(".atlas-strip")) return; // the strip keeps its own scroll
+    const zona = t.closest("[data-atlas-viewer-photo]") ? "foto" : "hoja";
+    gestoRef.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now(), zona, eje: null };
+  }
+
+  function onPointerMove(e: PointerEvent<HTMLElement>) {
+    const g = gestoRef.current;
+    const hoja = hojaRef.current;
+    if (!g || g.id !== e.pointerId || !hoja) return;
+    const dx = e.clientX - g.x0;
+    const dy = e.clientY - g.y0;
+    if (!g.eje) {
+      if (Math.hypot(dx, dy) < BLOQUEO_PX) return;
+      g.eje = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+      hoja.setPointerCapture(e.pointerId);
+    }
+    const d = tiron(g, dx, dy);
+    if (d !== null) hoja.style.transform = horizontal ? `translateX(${d}px)` : `translateY(${d}px)`;
+  }
+
+  function soltar(e: PointerEvent<HTMLElement>, cancelado: boolean) {
+    const g = gestoRef.current;
+    const hoja = hojaRef.current;
+    if (!g || g.id !== e.pointerId) return;
+    gestoRef.current = null;
+    if (!g.eje || !hoja) return;
+    const dx = e.clientX - g.x0;
+    const dy = e.clientY - g.y0;
+    const d = tiron(g, dx, dy);
+    if (d !== null) {
+      const tam = horizontal ? hoja.offsetWidth : hoja.offsetHeight;
+      const rapido = d > UMBRAL_FOTO_PX && d / Math.max(1, performance.now() - g.t0) > CIERRE_RAPIDO_PX_MS;
+      if (!cancelado && (d > tam * UMBRAL_CIERRE || rapido)) return cerrar();
+      // Not far enough: back into place.
+      const desde = hoja.style.transform;
+      hoja.style.transform = "";
+      if (desde && !reducido()) hoja.animate([{ transform: desde }, { transform: "none" }], { duration: VUELTA_MS, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+      return;
+    }
+    if (!cancelado && many && g.zona === "foto" && g.eje === "x" && Math.abs(dx) >= UMBRAL_FOTO_PX) {
+      if (dx < 0) siguiente();
+      else anterior();
+    }
+  }
 
   // CA15: the coordinates/camera line only shows if the photo, limited by
   // the box's width, leaves META_ALTO free below it — so showing it never
@@ -121,13 +229,18 @@ export default function AtlasHoja({
 
   return (
     <section
+      ref={hojaRef}
       data-atlas-viewer
       data-atlas-hoja={horizontal ? "h" : "v"}
       aria-label={tr("ariaVisor")}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={(e) => soltar(e, false)}
+      onPointerCancel={(e) => soltar(e, true)}
       className={
         horizontal
-          ? "fixed right-0 top-0 z-30 flex h-dvh flex-col border-l border-[#E4E4E4] bg-[#FAFAFA] pl-6"
-          : "fixed inset-x-0 bottom-0 z-30 flex flex-col border-t border-[#E4E4E4] bg-[#FAFAFA]"
+          ? "atlas-hoja fixed right-0 top-0 z-30 flex h-dvh touch-none flex-col border-l border-[#E4E4E4] bg-[#FAFAFA] pl-6"
+          : "atlas-hoja fixed inset-x-0 bottom-0 z-30 flex touch-none flex-col border-t border-[#E4E4E4] bg-[#FAFAFA]"
       }
       style={horizontal ? { width: `${HOJA_H_ANCHO * 100}vw` } : { height: `${HOJA_ALTO * 100}dvh` }}
     >
@@ -158,7 +271,7 @@ export default function AtlasHoja({
         <button
           type="button"
           data-atlas-hoja-cerrar
-          onClick={onClose}
+          onClick={cerrar}
           className="flex min-h-11 items-center px-[7px] text-[12px] uppercase tracking-[0.18em] text-[#666] hover:text-[#111]"
         >
           {tr("cerrar")}
@@ -169,9 +282,15 @@ export default function AtlasHoja({
       </div>
 
       <div ref={cajaFotoRef} className={`min-h-0 flex-1 ${horizontal ? "mt-1 pr-4" : "mt-2 px-4"}`}>
-        <div data-atlas-viewer-photo data-src={mark.src} className="flex h-full w-full items-center justify-center">
+        <div
+          key={mark.src}
+          data-atlas-viewer-photo
+          data-src={mark.src}
+          className={`flex h-full w-full items-center justify-center ${sentido ? "atlas-hoja-foto" : ""}`}
+          style={{ "--atlas-dx": `${sentido * ENTRADA_FOTO_PX}px` } as CSSProperties}
+        >
           <Image
-            key={mark.src}
+            draggable={false}
             src={mark.src}
             alt={enIdioma(mark.title)}
             width={mark.width}
@@ -215,7 +334,7 @@ export default function AtlasHoja({
               key={m.src}
               type="button"
               data-atlas-viewer-thumb
-              onClick={() => onIndex(i)}
+              onClick={() => irA(i, Math.sign(i - index))}
               aria-label={enIdioma(m.title)}
               aria-current={i === index ? "true" : undefined}
               className="block shrink-0"

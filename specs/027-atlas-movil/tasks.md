@@ -82,9 +82,16 @@ Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores y se commi
     - CA6 (pin a la vista sobre la hoja, 3 fotos): ok en `iphone`, `iphone-max`, `ipad-mini`, `ipad` e `iphone --horizontal`. `ipad --horizontal`: visor lateral (CA1).
     - Escritorio: las 7 capturas iguales; la seccion `atlas` en verde (CA4, CA6, CA16, CA17, reduced motion) salvo CA13/CA15 con 1 frame largo, el ruido de T0.
     - La primera pasada de escritorio fallo ademas en `fallos-gl` y `panel diag`: `/` sin pintar nada («intersecan 0», «no hay enlace a / en el album») y `/album/america?diag` bien justo despues, un tramo en que `next dev` no sirvio la pagina. Repetida: **630 de 639**, `GLSurface` entero en verde; quedan los tiempos de `transicion` y B10.
-- [ ] **T7** · Movimiento y gestos de la hoja
+- [x] **T7** · Movimiento y gestos de la hoja
   - **Fichero(s):** `src/components/AtlasHoja.tsx`, `src/app/globals.css`.
   - **Comprobacion:** CA8 y CA9 (con y sin reduced motion); CA6 tras deslizar; CA1.
+  - **Hecho:**
+    - `globals.css`: `.atlas-hoja` entra en 380 ms (`translateY(100%)`, `translateX(100%)` en horizontal); con reduced motion, fundido de 200 ms. `.atlas-hoja-foto`: la foto nueva entra desde el lado hacia el que se deslizo (24 px) en 240 ms; fundido con reduced motion. Solo se monta bajo las consultas de movil: nada llega a escritorio.
+    - `AtlasHoja.tsx`: salida de 260 ms (fundido de 130 con reduced motion) antes de `onClose`, desde `Close`, Esc o el arrastre. Gestos con punteros y `touch-action: none` en la hoja (la tira conserva `pan-x`): bloqueo de eje a 10 px; deslizar la foto 40 px cambia de foto; arrastrar hacia abajo (vertical) o a la derecha fuera de la foto (horizontal) un cuarto de la hoja, o un lanzamiento de mas de 0,5 px/ms, cierra; si no, vuelve en 200 ms. La foto no se anima al abrir la hoja (solo tras un cambio).
+  - **Medido el 2026-12-10** (`2026-12-10_027-t7-*.txt`):
+    - CA8 (deslizar +1 y vuelta, arrastrar cierra, `Close` cierra, el globo gira con `scrollY` 0), CA9 (entrada 380 ± 50 con transform; reduced motion sin transform) y CA6: ok en `iphone` (`en`, `es`), `iphone-max`, `ipad-mini`, `ipad` e `iphone --horizontal`. `ipad --horizontal`: visor lateral (CA1). Consola 0.
+    - El cambio de foto en 240 ms lo fija el CSS; la seccion mide la entrada de la hoja, no el de la foto.
+    - Escritorio: **635 de 639**, las 7 capturas iguales; quedan CA11 reduced de `transicion` y un B10, la familia de entorno.
 - [ ] **T8** · Telefono en horizontal: hoja a la derecha
   - **Fichero(s):** `AtlasHoja.tsx`, `Atlas.tsx` (`"hoja-h"`), `globals.css` (`movil-h:`).
   - **Comprobacion:** CA14, y CA4, CA6 y CA7 en `iphone --horizontal` (`en` y `es`); `ipad --horizontal` con el visor lateral (CA1); capturas de la hoja en horizontal para Javi (no hay frame: maqueta propuesta).
