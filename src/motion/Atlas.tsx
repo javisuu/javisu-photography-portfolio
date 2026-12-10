@@ -22,7 +22,7 @@ import type { Bilingue, CaptureData, PlacePrecision } from "@/data/photos";
 import { useEnIdioma, useT } from "@/i18n/hooks";
 import atlasZones from "@/data/atlas-zones.json";
 import AtlasViewer, { atlasViewerWidth, toDMS } from "@/components/AtlasViewer";
-import AtlasHoja from "@/components/AtlasHoja";
+import AtlasHoja, { HOJA_ALTO, HOJA_H_ANCHO } from "@/components/AtlasHoja";
 import { esMovilAlCargar, useModoAtlas } from "@/lib/movil";
 
 export type AtlasMark = {
@@ -440,6 +440,9 @@ function getReducedMotionServerSnapshot() {
   return false;
 }
 
+type Desplazamiento = { x: number; y: number };
+const SIN_DESPLAZAMIENTO: Desplazamiento = { x: 0, y: 0 };
+
 type Cluster = { members: { mark: AtlasMark; index: number }[]; x: number; y: number; opacity: number };
 
 // Read-only probe for scripts/diagnostico.mjs (spec 016): the globe is one
@@ -534,13 +537,15 @@ export default function Atlas({ marks }: { marks: AtlasMark[] }) {
   // space: zoom reads as a ratio, and a linear ease from millions of px
   // down to thousands would spend almost all of it invisibly.
   const zoomBackRef = useRef<{ from: number; to: number; startedAt: number } | null>(null);
-  // How far left of the canvas centre the globe's centre sits: half the
-  // viewer's width while it is open, so the globe centres in the space
-  // left free; eased with the recenter's curve (at once, reduced motion).
-  const centerShiftRef = useRef<{ value: number; from: number; to: number; startedAt: number | null }>({
-    value: 0,
-    from: 0,
-    to: 0,
+  // How far left (x) and up (y) of the canvas centre the globe's centre
+  // sits: half the viewer's width while it is open, so the globe centres in
+  // the space left free; on mobile (spec 027) the strip above the bottom
+  // sheet (y) or left of the landscape sheet (x). Eased with the recenter's
+  // curve (at once, reduced motion). Desktop: y is always 0.
+  const centerShiftRef = useRef<{ value: Desplazamiento; from: Desplazamiento; to: Desplazamiento; startedAt: number | null }>({
+    value: SIN_DESPLAZAMIENTO,
+    from: SIN_DESPLAZAMIENTO,
+    to: SIN_DESPLAZAMIENTO,
     startedAt: null,
   });
 
@@ -575,6 +580,10 @@ export default function Atlas({ marks }: { marks: AtlasMark[] }) {
 
   // Spec 027: which viewer, from the live mobile queries.
   const modo = useModoAtlas();
+  const modoRef = useRef(modo);
+  useEffect(() => {
+    modoRef.current = modo;
+  }, [modo]);
   const reducedMotionRef = useRef(reducedMotion);
   useEffect(() => {
     reducedMotionRef.current = reducedMotion;
@@ -897,7 +906,8 @@ export default function Atlas({ marks }: { marks: AtlasMark[] }) {
     const shift = centerShiftRef.current;
     if (shift.startedAt !== null) {
       const t = Math.min(1, (now - shift.startedAt) / RECENTER_MS);
-      shift.value = shift.from + (shift.to - shift.from) * easeOutCubic(t);
+      const k = easeOutCubic(t);
+      shift.value = { x: shift.from.x + (shift.to.x - shift.from.x) * k, y: shift.from.y + (shift.to.y - shift.from.y) * k };
       if (t >= 1) shift.startedAt = null;
       else stillActive = true;
     }
@@ -941,8 +951,8 @@ export default function Atlas({ marks }: { marks: AtlasMark[] }) {
 
     const R = RRef.current;
     if (R === 0) return false;
-    const cx = w / 2 - centerShiftRef.current.value;
-    const cy = h / 2;
+    const cx = w / 2 - centerShiftRef.current.value.x;
+    const cy = h / 2 - centerShiftRef.current.value.y;
     const lambda0 = lambda0Ref.current;
     const phi0 = phi0Ref.current;
 
@@ -1230,7 +1240,7 @@ export default function Atlas({ marks }: { marks: AtlasMark[] }) {
     inertiaActiveRef.current = false;
     recenterRef.current = null;
     // A click's recenter cut short never opens its viewer: undo its shift.
-    if (!viewer) setCenterShift(0);
+    if (!viewer) setCenterShift(SIN_DESPLAZAMIENTO);
 
     if (pointersRef.current.size === 1) {
       dragRef.current = { lastX: x, lastY: y, downX: x, downY: y, moved: 0 };
@@ -1392,13 +1402,12 @@ export default function Atlas({ marks }: { marks: AtlasMark[] }) {
     // A group that can't split, or a single photo: zoom in to a regional
     // view (never out), then open the viewer on it — the single photo no
     // longer jumps to its album (spec 016, decision 2; amendment 2).
-    const vp = viewportSizeRef.current;
     // Members come in tour order: the viewer opens on the first of them,
     // inside the whole tour (spec 016, amendment 3), at that photo's zoom.
     const first = Math.min(...cluster.members.map(({ index }) => index));
     // The globe moves into the space the viewer will leave free in the
     // same motion as the rotation, not as a second step once it opens.
-    setCenterShift(atlasViewerWidth(vp.width) / 2);
+    setCenterShift(desplazamientoVisor());
     flyTo(toLambda, toPhi, photoR(first), () => setViewer({ index: first }));
   }
 
@@ -1481,13 +1490,27 @@ export default function Atlas({ marks }: { marks: AtlasMark[] }) {
   }
 
   function openTour() {
-    setCenterShift(atlasViewerWidth(viewportSizeRef.current.width) / 2);
+    setCenterShift(desplazamientoVisor());
     showTourPhoto(0);
   }
 
-  function setCenterShift(to: number) {
+  // Where the globe's centre goes while the viewer is open (spec 027):
+  // desktop and iPad landscape, half the side viewer's width, as in spec
+  // 016; the bottom sheet, the middle of the strip of canvas above it; the
+  // landscape sheet, half its width.
+  function desplazamientoVisor(): Desplazamiento {
+    const vp = viewportSizeRef.current;
+    const modoAhora = modoRef.current;
+    if (modoAhora === "escritorio") return { x: atlasViewerWidth(vp.width) / 2, y: 0 };
+    if (modoAhora === "hoja-h") return { x: (window.innerWidth * HOJA_H_ANCHO) / 2, y: 0 };
+    const arriba = containerRef.current?.getBoundingClientRect().top ?? 0;
+    const franja = Math.max(0, window.innerHeight * (1 - HOJA_ALTO) - arriba);
+    return { x: 0, y: (vp.height - franja) / 2 };
+  }
+
+  function setCenterShift(to: Desplazamiento) {
     const shift = centerShiftRef.current;
-    if (shift.to === to && shift.startedAt === null && shift.value === to) return;
+    if (shift.to.x === to.x && shift.to.y === to.y && shift.startedAt === null && shift.value.x === to.x && shift.value.y === to.y) return;
     if (reducedMotionRef.current) {
       Object.assign(shift, { value: to, from: to, to, startedAt: null });
     } else {
@@ -1512,9 +1535,9 @@ export default function Atlas({ marks }: { marks: AtlasMark[] }) {
   }, [viewerIndex]);
   const viewerW = atlasViewerWidth(viewportSize.width);
   useEffect(() => {
-    setCenterShift(viewerOpen ? viewerW / 2 : 0);
+    setCenterShift(viewerOpen ? desplazamientoVisor() : SIN_DESPLAZAMIENTO);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewerOpen, viewerW]);
+  }, [viewerOpen, viewerW, modo, viewportSize.height]);
 
   const hoveredSingle = hoveredCluster && hoveredCluster.members.length === 1 ? hoveredCluster.members[0].mark : null;
 

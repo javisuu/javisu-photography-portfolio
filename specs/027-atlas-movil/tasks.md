@@ -74,9 +74,14 @@ Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores y se commi
     - En rojo, lo de las tareas siguientes: CA6 (T6), CA9 entrada y CA8 deslizar/arrastrar (T7).
     - La seccion decia «Close: no cierra»: `el.click() ?? otro.click()` ejecutaba las dos mitades (`click()` devuelve undefined) y la segunda pulsaba una miniatura, que reabria la hoja. Corregido (`cerrarVisor`); ahora Close cierra y el globo gira con `scrollY` 0.
     - **Pendiente de cerrar:** el primer vuelo de `transicion` (America) fallo en 2 de 5 pasadas de escritorio (T4 primera y T5) con la pagina del album sin compilar a tiempo en `next dev`; en las otras tres, ok. Se repite contra `next build` en el cierre.
-- [ ] **T6** · El globo se centra encima de la hoja
+- [x] **T6** · El globo se centra encima de la hoja
   - **Fichero(s):** `src/motion/Atlas.tsx` (`centerShiftRef` con x/y, `desplazamientoVisor`).
   - **Comprobacion:** CA6 en 3 fotos del recorrido; CA1 y la seccion `atlas` de escritorio.
+  - **Hecho:** `centerShiftRef` pasa a `{ x, y }` y `draw()` resta las dos; `desplazamientoVisor()` da medio visor lateral en x (escritorio, iPad en horizontal), el centro de la franja de canvas sobre la hoja en y (`hoja`) o media hoja en x (`hoja-h`); el efecto se recalcula al cambiar el modo o el alto. Solo `draw()` lee el centro (el clic usa las posiciones que guarda `draw()`).
+  - **Medido el 2026-12-09/10** (`2026-12-09_027-t6-*.txt`, `2026-12-10_027-t6-escritorio-2.txt`):
+    - CA6 (pin a la vista sobre la hoja, 3 fotos): ok en `iphone`, `iphone-max`, `ipad-mini`, `ipad` e `iphone --horizontal`. `ipad --horizontal`: visor lateral (CA1).
+    - Escritorio: las 7 capturas iguales; la seccion `atlas` en verde (CA4, CA6, CA16, CA17, reduced motion) salvo CA13/CA15 con 1 frame largo, el ruido de T0.
+    - La primera pasada de escritorio fallo ademas en `fallos-gl` y `panel diag`: `/` sin pintar nada («intersecan 0», «no hay enlace a / en el album») y `/album/america?diag` bien justo despues, un tramo en que `next dev` no sirvio la pagina. Repetida: **630 de 639**, `GLSurface` entero en verde; quedan los tiempos de `transicion` y B10.
 - [ ] **T7** · Movimiento y gestos de la hoja
   - **Fichero(s):** `src/components/AtlasHoja.tsx`, `src/app/globals.css`.
   - **Comprobacion:** CA8 y CA9 (con y sin reduced motion); CA6 tras deslizar; CA1.
