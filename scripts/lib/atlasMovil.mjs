@@ -89,7 +89,9 @@ const solapes = (p, extra) =>
       const b = r.getBoundingClientRect();
       if (b.width < 1 || b.height < 1) continue;
       if (hoja && !hoja.contains(e) && dentro(b, hb)) continue; // tapado por la hoja
-      els.push({ e, b, n: e.textContent.trim().slice(0, 24) });
+      // Tapado a medias: la hoja corta el texto (el subtitulo en horizontal).
+      const corta = hoja && !hoja.contains(e) && Math.min(b.right, hb.right) - Math.max(b.left, hb.left) > 1 && Math.min(b.bottom, hb.bottom) - Math.max(b.top, hb.top) > 1;
+      els.push({ e, b, n: e.textContent.trim().slice(0, 24), corta });
     }
     const menu = document.querySelector("[data-menu-movil]");
     if (menu && vis(menu)) els.push({ e: menu, b: menu.getBoundingClientRect(), n: "+" });
@@ -105,6 +107,7 @@ const solapes = (p, extra) =>
       }
     const fuera = unicos.filter((x) => x.b.left < -1 || x.b.top < -1 || x.b.right > innerWidth + 1 || x.b.bottom > innerHeight + 1).map((x) => x.n);
     const resetVisible = [...document.querySelectorAll("main button")].some((b) => reset.includes(b.textContent.trim()) && vis(b) && b.getBoundingClientRect().width > 0);
+    for (const x of unicos) if (x.corta) cruces.push(`${x.n} cortado por la hoja`);
     return { n: unicos.length, cruces, fuera, resetVisible };
   }, extra);
 

@@ -71,7 +71,10 @@ export default function AtlasPage() {
         <h1 className="text-[length:clamp(40px,8vw,72px)] font-medium leading-none text-[#111] movil:text-[44px] movil:leading-[48px] movil-h:text-[32px] movil-h:leading-[36px]">
           <Texto {...par("atlasTitulo")} />
         </h1>
-        <p className="mt-4 text-[13px] uppercase tracking-[0.18em] text-[#666] movil:mt-1.5">
+        {/* Spec 027 (T8): the landscape sheet covers the right half, where
+            this line runs on; while it is open the line hides (visibility,
+            so nothing moves and the globe doesn't jump). */}
+        <p className="mt-4 text-[13px] uppercase tracking-[0.18em] text-[#666] movil:mt-1.5 [body:has([data-atlas-hoja=h])_&]:invisible">
           <Texto {...subtitulo} />
         </p>
       </div>

@@ -1637,7 +1637,7 @@ export default function Atlas({ marks }: { marks: AtlasMark[] }) {
           second). */}
       <div
         data-atlas-leyenda
-        className={`pointer-events-none absolute bottom-4 left-4 flex flex-col gap-1.5 md:bottom-6 md:left-6 movil:gap-1 ${viewer ? "movil:hidden" : ""}`}
+        className={`pointer-events-none absolute bottom-4 left-4 flex flex-col gap-1.5 md:bottom-6 md:left-6 movil:gap-1 movil-h:left-[47px] ${viewer ? "movil:hidden" : ""}`}
       >
         <div className="flex items-center gap-2 text-[12px] text-[#666] movil:flex-col movil:items-start movil:gap-1 movil:leading-[18px]">
           <span className="flex items-center gap-2">
@@ -1667,9 +1667,14 @@ export default function Atlas({ marks }: { marks: AtlasMark[] }) {
         </span>
       </div>
 
+      {/* Spec 027: on mobile only VIEW ALL PHOTOGRAPHS stays (RESET VIEW is
+          gone, Javi's answer 3), a 44 px target 9 px from the edge, above
+          the credit's row. In phone landscape the legend lines up with the
+          title (47 px, clear of the notch) and this button with the menu's
+          `+` (35 px). */}
       <div
         style={viewer && modo === "escritorio" ? { right: viewerW + 24 } : undefined}
-        className="absolute bottom-4 right-4 flex items-center gap-6 text-[12px] uppercase tracking-[0.14em] text-[#666] md:bottom-6 md:right-6 movil:bottom-9 movil:right-[9px]"
+        className="absolute bottom-4 right-4 flex items-center gap-6 text-[12px] uppercase tracking-[0.14em] text-[#666] md:bottom-6 md:right-6 movil:bottom-9 movil:right-[9px] movil-h:right-[35px]"
       >
         {/* The tour's entrance (spec 016, amendment 3): the viewer on the
             first photo of the whole archive, the globe flying to it. */}

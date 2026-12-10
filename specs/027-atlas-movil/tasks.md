@@ -92,9 +92,16 @@ Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores y se commi
     - CA8 (deslizar +1 y vuelta, arrastrar cierra, `Close` cierra, el globo gira con `scrollY` 0), CA9 (entrada 380 ± 50 con transform; reduced motion sin transform) y CA6: ok en `iphone` (`en`, `es`), `iphone-max`, `ipad-mini`, `ipad` e `iphone --horizontal`. `ipad --horizontal`: visor lateral (CA1). Consola 0.
     - El cambio de foto en 240 ms lo fija el CSS; la seccion mide la entrada de la hoja, no el de la foto.
     - Escritorio: **635 de 639**, las 7 capturas iguales; quedan CA11 reduced de `transicion` y un B10, la familia de entorno.
-- [ ] **T8** · Telefono en horizontal: hoja a la derecha
+- [x] **T8** · Telefono en horizontal: hoja a la derecha
   - **Fichero(s):** `AtlasHoja.tsx`, `Atlas.tsx` (`"hoja-h"`), `globals.css` (`movil-h:`).
   - **Comprobacion:** CA14, y CA4, CA6 y CA7 en `iphone --horizontal` (`en` y `es`); `ipad --horizontal` con el visor lateral (CA1); capturas de la hoja en horizontal para Javi (no hay frame: maqueta propuesta).
+  - **Hecho:** la hoja a la derecha ya existia desde T5 (CA14 en verde). Las capturas destaparon dos defectos que la seccion no veia:
+    - con la hoja abierta, el subtitulo quedaba **cortado a media palabra** («5 COUN»): CA4 saltaba los textos tapados del todo y no miraba los tapados a medias. La seccion lo mide ahora («cortado por la hoja», en rojo antes del arreglo) y el subtitulo se oculta con `visibility` mientras la hoja horizontal esta abierta (`[body:has([data-atlas-hoja=h])_&]:invisible`): no se mueve nada y el globo no salta. **Propuesta, a validar por Javi.**
+    - en reposo, la leyenda quedaba a 16 px del borde, bajo la muesca del iPhone de lado; el titulo esta a 47 px. `movil-h:` alinea la leyenda con el titulo (47 px) y `VIEW ALL` con el `+` (35 px).
+  - **Medido el 2026-12-10** (`2026-12-10_027-t8-*.txt`):
+    - `atlas-movil` entera en verde (15 de 15) en `iphone --horizontal` (`en` y `es`) e `iphone`; CA14 y CA4 con la hoja abierta tambien en `iphone-max --horizontal`. `ipad --horizontal`: visor lateral (CA1).
+    - Escritorio: las 7 capturas iguales. Volvio el fallo del primer vuelo de `transicion` (America, «foto —», el mismo sintoma que la primera pasada de T4): 3 de 8 pasadas. T8 solo anade clases `movil-h:` y un selector que exige la hoja horizontal abierta; queda para la pasada con build del cierre.
+    - Capturas para Javi: `027-t8/` en el scratchpad (`iphone-h` y `iphone`, `en` y `es`: reposo, hoja abierta, foto 6).
 
 ## Cierre
 
