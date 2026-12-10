@@ -1,6 +1,6 @@
 # Spec 028 · Carrusel movil como rueda
 
-- **Estado:** Borrador
+- **Estado:** Aprobada (Javi, 2026-12-10: «acepto la spec», con las preguntas 1 a 4 respondidas; la 5 resuelta con la fusion de la 027 en `main`)
 - **Fecha:** 2026-12-10
 - **Requiere decision de Javi:** No para las cuatro zonas protegidas: no toca el wordmark, el blend, `GLSurface` ni el scroll del landing. El carrusel esta dado por cerrado, pero el cambio lo pide Javi (2026-12-10) y solo toca la tira movil (`src/motion/TiraAlbumesMovil.tsx`), no `src/motion/AlbumsCarousel.tsx`.
 
@@ -71,7 +71,7 @@ Todos en la seccion `carrusel-movil` de `scripts/diagnostico.mjs`, en `iphone`, 
 | CA6 | El `+` del menu | `rgb(17, 17, 17)` en `/albums`, en `/` y en un album |
 | CA7 | Rueda: durante un deslizamiento lento, muestra del alto visible de cada banda por frame | El alto visible solo depende de la distancia de la banda al centro: crece al acercarse y mengua al alejarse, sin saltos de mas de un cuarto del recorrido entre dos frames. Dos bandas a la misma distancia miden lo mismo (± 0,5 px) |
 | CA8 | Solo transform: el `width` y el `height` de cada lamina durante el deslizamiento | No cambian: el tamaño visible sale de `transform` (CA9 de la 024) |
-| CA9 | Reduced motion | Bandas a su tamaño de reposo durante todo el gesto. El cambio de album es un fundido de 200 ms (CA9 reduced de la 024) |
+| CA9 | Reduced motion | Sin muelle ni animacion propia: la rueda solo sigue al dedo (es manipulacion directa, como hoy la tira), y el cambio de album es un fundido de 200 ms (CA9 reduced de la 024). *Corregido al escribir el plan: decia «bandas a su tamaño de reposo durante todo el gesto», pero con la tira moviendose bajo el dedo una banda tiene que cambiar de tamaño al pasar por el centro, o se solaparia con la abierta.* |
 | CA10 | CA8 y CA10 de la 024, deslizar y tocar | Siguen: el cambio llega a medio paso, se asienta centrada y tocar la abierta abre el album |
 | CA11 | `--dispositivo iphone-max --cpu 4`, deslizamiento de la tira, con build de produccion | Frames > 50 ms, no mas que en T0 |
 | CA12 | Javi en el iPhone 13 y el iPad mini, con la preview de Vercel | Se lee como una rueda, no como una pared negra |
@@ -89,3 +89,10 @@ Todos en la seccion `carrusel-movil` de `scripts/diagnostico.mjs`, en `iphone`, 
    - Propuesta: hacer primero esta spec y despues las de la 024 sobre la geometria nueva.
    - El telefono en horizontal queda fuera de las dos hasta tener diseño.
 5. **La rama.** `feat/027-atlas-movil` aun no esta fusionada en `main`. Esta spec no toca nada de la 027. ¿Fusionas la 027 y abro la rama `feat/028-carrusel-rueda-movil` desde `main`?
+
+## Respuestas de Javi (2026-12-10)
+
+1. **La curva de la rueda:** «si», el cilindro visto de frente. Se aplica al alto, que es lo que pedia la propuesta; el ancho de las bandas no cambia con la distancia (si Javi lo quiere tras verlo, es una linea en el plan).
+2. **Bandas visibles:** «las que quepan pero considerando el ratio de estrechamiento, en el caso del movil la siguiente no existiria casi porque quedaria muy estrecha». La rueda acaba donde la curva llega a 0, y su radio se ajusta al alto disponible: la tercera banda casi no existe en el telefono.
+3. **Medidas:** las de la imagen.
+4. **Orden con la 024:** primero esta spec; la transicion de la 024 (T3, T4) despues, sobre la geometria nueva.
