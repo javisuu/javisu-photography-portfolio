@@ -1,6 +1,6 @@
 # Spec 027 · Atlas en movil
 
-- **Estado:** Aprobada (Javi, 2026-12-09: «si», con el plan), con las preguntas 1 a 4 respondidas el mismo dia
+- **Estado:** Implementada (2026-12-10; CA13, Javi: «me gusta» sobre la preview de `f52179b`). Aprobada el 2026-12-09 («si», con el plan), con las preguntas 1 a 4 respondidas el mismo dia
 - **Fecha:** 2026-12-09
 - **Requiere decision de Javi:** No por las cuatro zonas (el atlas es un canvas 2D propio, sin `GLSurface`, wordmark, blend ni scroll infinito: `src/motion/Atlas.tsx:913-921`). Si por las preguntas abiertas de diseño.
 

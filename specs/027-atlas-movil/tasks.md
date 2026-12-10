@@ -119,6 +119,7 @@ Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores y se commi
     - **CA11** (`next start`, cpu x4), arrastre:
       - `iphone-max`: **9 (T0) → 1 frame > 50 ms**, p95 50 → 33 ms;
       - `ipad-mini`: 57 → 50. Javi decide dejarlo asi.
-- [ ] Push de la rama (Javi) y preview de Vercel. CA13: Javi en el iPhone 13 (vertical y horizontal) y el iPad mini
-- [ ] `CLAUDE.md`, `docs/design-spec-v2.md` (§5, §6 y changelog) y `docs/ESTADO.md` (M5, M6 y M10; M7 sigue SIN VERIFICAR)
-- [ ] Estado de `spec.md` → Implementada
+- [x] Push de la rama (Javi) y preview de Vercel. CA13: Javi en el iPhone 13 (vertical y horizontal) y el iPad mini
+  - Push de Javi hasta `f52179b` (2026-12-10). CA13, Javi sobre la preview: «me gusta».
+- [x] `CLAUDE.md`, `docs/design-spec-v2.md` (§5, §6 y changelog) y `docs/ESTADO.md` (M5, M6 y M10; M7 sigue SIN VERIFICAR)
+- [x] Estado de `spec.md` → Implementada
