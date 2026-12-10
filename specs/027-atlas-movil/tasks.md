@@ -105,7 +105,20 @@ Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores y se commi
 
 ## Cierre
 
-- [ ] Diagnostico con build: escritorio con `--capturas-comparar` (dos pasadas), los seis perfiles en `en` y `es` (CA12), CA11 con el mismo servidor que en T0. Salidas en el scratchpad para copiar a `evidencia/`
+- [x] Diagnostico con build: escritorio con `--capturas-comparar` (dos pasadas), los seis perfiles en `en` y `es` (CA12), CA11 con el mismo servidor que en T0. Salidas en el scratchpad para copiar a `evidencia/`
+  - **Medido** (2026-12-10, `2026-12-10_027-cierre-*.txt`):
+    - **Escritorio:** tsc, lint y build ok, consola 0. Las 7 capturas son **iguales a la base (0 px)** en las dos pasadas. Ninguna de las tres pasadas repite el fallo del primer vuelo de `transicion`: era el entorno.
+    - Las dos pasadas con `next dev` dan 622 de 639. Fallan tiempos de `transicion` (CA8b de 1161–1925 ms, CA13 y CA11 reduced) y B10 en los cuatro albumes, con la maquina cargada. Contra `next start` (`--url`) da **565 de 571**: `transicion` CA8b y CA13 pasan. Quedan:
+      - CA11 reduced (430–489 ms), de la lista de ruido de T0;
+      - B10 en `ny`;
+      - un frame de 50 ms en CA3 y CA13 del atlas;
+      - una caida por decodificacion en E2.
+      027 no toca nada de eso fuera de `movil:`.
+    - **Movil:** `atlas-movil` en verde en todos los perfiles. `iphone`, `iphone-max` e `iphone --horizontal`, en `en` y `es`, sin fallos salvo el fundido reduced del carrusel en `iphone` (233 ms), que es de T0. `ipad-mini` e `ipad`: solo tiempos del carrusel, la misma familia que T0. `ipad --horizontal` (visor lateral): los mismos fallos de T0 (deslizar del carrusel y E1).
+    - `ipad --idioma es` dio una vez el wordmark vacio y 5 fotos de la landing a `opacity < 1`. Repetido (`-ipad-es-2`): 301 de 304, solo tiempos del carrusel. Era un arranque lento.
+    - **CA11** (`next start`, cpu x4), arrastre:
+      - `iphone-max`: **9 (T0) → 1 frame > 50 ms**, p95 50 → 33 ms;
+      - `ipad-mini`: 57 → 50. Javi decide dejarlo asi.
 - [ ] Push de la rama (Javi) y preview de Vercel. CA13: Javi en el iPhone 13 (vertical y horizontal) y el iPad mini
 - [ ] `CLAUDE.md`, `docs/design-spec-v2.md` (§5, §6 y changelog) y `docs/ESTADO.md` (M5, M6 y M10; M7 sigue SIN VERIFICAR)
 - [ ] Estado de `spec.md` → Implementada
