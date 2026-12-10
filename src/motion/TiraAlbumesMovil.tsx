@@ -9,16 +9,22 @@
 // generalised to two axes so that it stays byte-for-byte as it was (CA2).
 //
 // Geometry, in the unit u = innerWidth / 390 (Javi's 390 px frame).
-// Amendment 2 (Javi, 2026-12-03, «que el carousel ocupe toda la pantalla»):
-// - the strip fills the whole screen, top to bottom and edge to edge: no
-//   zone between the menu icon and the info block any more;
+// Spec 028 (Javi, 2026-12-10, «el carrusel ocupa mucho espacio y es como muy
+// negro»), which replaces spec 024's amendment 2 (full screen):
 // - the open slide is H = 292.5u tall (every cover is 4:3 or 3:4, so a
-//   landscape one is exactly 390u wide; a portrait one 219.4u, centred), a
-//   band S = 56u and 390u wide, the gap 6u, so one step is 62u;
-// - the info block (title, place, counter) is a 78u strip right under the
-//   open photo and moves with it: the open slide's footprint is H + 78u;
-// - every band carries its album's name and number on the right;
-// - at rest, the open slide plus its info block is centred in the screen.
+//   landscape one is exactly 390u wide; a portrait one 219.4u, centred);
+// - a band is S = 28u tall and 358u wide (16u from each edge), the gap 20u,
+//   so one step is 48u;
+// - the info block (title, place, counter) is a 74u strip right under the
+//   open photo and moves with it: the open slide's footprint is H + 74u;
+// - every band carries its album's name and number on the left;
+// - at rest, the open slide plus its info block is centred in the screen;
+// - THE WHEEL: computeFrame still lays the strip out flat (the physics is
+//   untouched), and every slide's top and bottom edges then go through
+//   `project`: flat within the open slide's footprint around the centre,
+//   beyond it a cylinder of radius R seen head-on, so bands and gaps shrink
+//   as a cosine the further they are and vanish at a quarter turn. R fits
+//   the height left («las que quepan», Javi's answer 2).
 //
 // Only mounted on the mobile path (CarruselAlbumes.tsx), never on the server,
 // so it may read `window` from its first render.
@@ -56,13 +62,21 @@ type AlbumWithCover = Omit<Album, "cover"> & { cover: Photo; firstPhoto: FirstPh
 
 // In units of u.
 const OPEN_U = 292.5;
-// The info block under the open photo (amendment 2): 78u, then the gap.
-const INFO_U = 78;
-const BAND_U = 56;
-const GAP_U = 6;
+// The info block under the open photo: 74u, then the gap.
+const INFO_U = 74;
+const BAND_U = 28;
+const GAP_U = 20;
 const STEP_U = BAND_U + GAP_U;
-// Side margin of the info block's text and of each band's label.
+// Side margin of the info block's text, and the bands' inset from each edge.
 const SIDE_U = 16;
+// Each band's name: from the band's left edge, and to its number.
+const LABEL_LEFT_U = 12;
+const LABEL_GAP_U = 12;
+// The wheel's radius, at most; and the room kept clear above its top for the
+// menu icon (44 px at 9 px from the edge) and below its bottom, in px.
+const WHEEL_U = 105;
+const WHEEL_CLEAR_PX = 60;
+const HIDDEN_BELOW_PX = 0.5;
 // Where the title starts under the photo (Javi's frame: glyphs ~18u down).
 const INFO_TOP_U = 12;
 // The desktop step (S + GAP in carouselGeometry.ts): every desktop constant
@@ -112,8 +126,34 @@ function naturalWidth(cover: Pick<Photo, "width" | "height">, u: number) {
   return OPEN_U * u * (cover.width / cover.height);
 }
 
+// The wheel: its centre (the strip's middle), the half-height F of the flat
+// zone (the open slide's footprint) and the radius R, all in px.
+type Wheel = { centre: number; flat: number; radius: number };
+function wheelFor(zoneH: number, u: number): Wheel {
+  const flat = ((OPEN_U + INFO_U) / 2) * u;
+  const radius = Math.max(1, Math.min(WHEEL_U * u, zoneH / 2 - flat - WHEEL_CLEAR_PX));
+  return { centre: zoneH / 2, flat, radius };
+}
+// A y of the flat strip to the y seen on the wheel.
+function project(y: number, { centre, flat, radius }: Wheel) {
+  const d = y - centre;
+  const a = Math.abs(d);
+  if (a <= flat) return y;
+  const t = a - flat;
+  const v = t >= (radius * Math.PI) / 2 ? radius : radius * Math.sin(t / radius);
+  return centre + Math.sign(d) * (flat + v);
+}
+// A slide's photo frame, flat (from computeFrame, before the strip's offset)
+// to what is seen: its top and visible height.
+function projectFrame(f: { y: number; height: number }, offset: number, wheel: Wheel) {
+  const top = project(f.y - offset, wheel);
+  const bottom = project(f.y - offset + f.height, wheel);
+  return { y: top, height: bottom - top };
+}
+
 function slotsPerSide(zoneH: number, u: number) {
-  return Math.ceil((zoneH + 2 * BAND_U * u) / (STEP_U * u)) + 2;
+  const { flat, radius } = wheelFor(zoneH, u);
+  return Math.ceil((flat + (radius * Math.PI) / 2) / (STEP_U * u)) + 2;
 }
 
 // `height`: the photo frame's visible height; `y`: the top of the slide's
@@ -182,18 +222,21 @@ function driftPxFor(absIndex: number, activeIdx: number, frameHeight: number, u:
 // for them nothing changes.
 function bandWidthFor(albums: AlbumWithCover[], u: number, vw: number) {
   const widest = Math.max(...albums.map((a) => naturalWidth(a.cover, u)));
-  // Edge to edge (amendment 2).
-  return Math.min(widest, vw);
+  // 16u from each edge (spec 028): a landscape cover widens to 390u open.
+  return Math.min(widest, vw - 2 * SIDE_U * u);
 }
-function visibleWidthFor(width: number, bandW: number, height: number, u: number) {
-  const openness = clamp((height - BAND_U * u) / ((OPEN_U - BAND_U) * u), 0, 1);
-  return bandW + (width - bandW) * openness;
+// From the openness, not the visible height: the wheel squashes an open
+// slide on its way out, and that must not narrow it.
+function visibleWidthFor(width: number, bandW: number, open: number) {
+  return bandW + (width - bandW) * clamp(open, 0, 1);
 }
+// A slide the wheel has folded away is drawn 0.01 px tall (and hidden), so
+// the counter-scale never divides by 0.
 function frameTransformFor(cx: number, y: number, width: number, visW: number, height: number, openH: number) {
-  return `translate(${cx - visW / 2}px, ${y}px) scale(${visW / width}, ${height / openH})`;
+  return `translate(${cx - visW / 2}px, ${y}px) scale(${visW / width}, ${Math.max(height, 0.01) / openH})`;
 }
 function counterScaleFor(width: number, visW: number, height: number, openH: number) {
-  return `scaleY(${((visW / width) * openH) / height})`;
+  return `scaleY(${((visW / width) * openH) / Math.max(height, 0.01)})`;
 }
 function pinnedOriginFor(travelDir: number) {
   return travelDir > 0 ? "0 100%" : "0 0";
@@ -202,11 +245,11 @@ function driftTransformFor(driftPx: number) {
   return `translateY(${driftPx}px)`;
 }
 
-type WrittenStyle = Partial<Record<"transform" | "counterScale" | "pinnedOrigin" | "drift" | "panel", string>>;
+type WrittenStyle = Partial<Record<"transform" | "counterScale" | "pinnedOrigin" | "drift" | "panel" | "visibility", string>>;
 
 function writeIfChanged(
   el: HTMLElement,
-  property: "transform" | "transformOrigin" | "opacity",
+  property: "transform" | "transformOrigin" | "opacity" | "visibility",
   value: string,
   written: WrittenStyle,
   key: keyof WrittenStyle = property as keyof WrittenStyle
@@ -225,7 +268,8 @@ type SlideProps = {
   vw: number;
   bandW: number;
   // First-paint geometry only; from then on the physics loop owns it.
-  initial: { height: number; y: number; dir: number; drift: number; onScreen: boolean };
+  // `y`/`height`: as seen on the wheel; `open`: the slide's openness.
+  initial: { height: number; y: number; open: number; dir: number; drift: number; onScreen: boolean };
   frameRefs: React.RefObject<Map<number, HTMLDivElement>>;
   counterRefs: React.RefObject<Map<number, HTMLDivElement>>;
   imageRefs: React.RefObject<Map<number, HTMLImageElement>>;
@@ -263,7 +307,7 @@ const Lamina = memo(function Lamina({
   const [initial] = useState(initialProp);
   const openH = OPEN_U * u;
   const width = naturalWidth(album.cover, u);
-  const visW = visibleWidthFor(width, bandW, initial.height, u);
+  const visW = visibleWidthFor(width, bandW, initial.open);
   return (
     <div
       ref={(el) => {
@@ -283,6 +327,7 @@ const Lamina = memo(function Lamina({
         maxWidth: "none",
         transformOrigin: "0 0",
         transform: frameTransformFor(vw / 2, initial.y, width, visW, initial.height, openH),
+        visibility: initial.height > HIDDEN_BELOW_PX ? undefined : "hidden",
       }}
     >
       <div
@@ -388,7 +433,6 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
   const zoneRef = useRef<HTMLDivElement | null>(null);
   const infoRef = useRef<HTMLDivElement | null>(null);
   const rowRef = useRef<HTMLDivElement | null>(null);
-  const rowTransformRef = useRef("");
   const frameRefs = useRef(new Map<number, HTMLDivElement>());
   const counterRefs = useRef(new Map<number, HTMLDivElement>());
   const imageRefs = useRef(new Map<number, HTMLImageElement>());
@@ -404,6 +448,7 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
   const lo = activeIdx - sps;
   const hi = activeIdx + sps;
   const initialFrame = computeFrame(activeIdx, new Map([[activeIdx, 1]]), lo, hi, geo.zoneH, geo.u);
+  const initialWheel = wheelFor(geo.zoneH, geo.u);
   const activeAlbum = albums[mod(activeIdx, albums.length)];
 
   // The strip zone: the whole root, i.e. the whole screen (amendment 2).
@@ -619,34 +664,38 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
         if (key < frameLo - 2 || key > frameHi + 2) driftRef.current.delete(key);
       }
 
-      // 5. Write: the row carries -offsetPx, each slide its frame.
+      // 5. Write. Spec 028: the row no longer carries -offsetPx; every
+      // slide is written where the wheel shows it (projectFrame folds the
+      // offset in), since the wheel is a function of the screen position.
       const travelDir = travelDirRef.current;
-      const rowTransform = `translateY(${-offsetPxRef.current}px)`;
-      if (rowRef.current && rowTransform !== rowTransformRef.current) {
-        rowRef.current.style.transform = rowTransform;
-        rowTransformRef.current = rowTransform;
-      }
+      const offset = offsetPxRef.current;
+      const wheel = wheelFor(zoneH, u);
       const bandW = bandWidthFor(albums, u, vw);
       const frame = computeFrame(activeIdxRef.current, opennessRef.current, frameLo, frameHi, zoneH, u);
-      // Amendment 2: the info block hangs under the active slide's photo and
+      // The info block hangs under the active slide's photo as seen, and
       // fades with how open it is; slides paint over it while it is short
       // of room (it sits before them in the DOM).
       const activeFrame = frame.get(activeIdxRef.current);
       const infoEl = infoRef.current;
       if (infoEl && activeFrame) {
-        const infoTransform = `translateY(${activeFrame.y + activeFrame.height}px)`;
+        const seen = projectFrame(activeFrame, offset, wheel);
+        const infoTransform = `translateY(${seen.y + seen.height}px)`;
         if (infoEl.style.transform !== infoTransform) infoEl.style.transform = infoTransform;
         const infoOpacity = (activeFrame.open ** 2).toFixed(3);
         if (infoEl.style.opacity !== infoOpacity) infoEl.style.opacity = infoOpacity;
       }
-      frame.forEach(({ height, y, open }, absIndex) => {
-        // Each band's name and number, centred on its visible height, gone
-        // as it opens (the open slide's title is in the info block).
+      frame.forEach((flatFrame, absIndex) => {
+        const { open } = flatFrame;
+        const { y, height } = projectFrame(flatFrame, offset, wheel);
+        const shown = height > HIDDEN_BELOW_PX;
+        // Each band's name and number, centred on its visible height and
+        // squashed with it like the band, gone as it opens (the open slide's
+        // title is in the info block).
         const labelEl = labelRefs.current.get(absIndex);
         if (labelEl) {
-          const labelTransform = `translateY(${y + height / 2 - band / 2}px)`;
+          const labelTransform = `translateY(${y + height / 2 - band / 2}px) scaleY(${(Math.max(height, 0) / band).toFixed(4)})`;
           if (labelEl.style.transform !== labelTransform) labelEl.style.transform = labelTransform;
-          const labelOpacity = clamp(1 - 3 * open, 0, 1).toFixed(3);
+          const labelOpacity = (shown ? clamp(1 - 3 * open, 0, 1) : 0).toFixed(3);
           if (labelEl.style.opacity !== labelOpacity) labelEl.style.opacity = labelOpacity;
         }
         let written = writtenRef.current.get(absIndex);
@@ -656,8 +705,11 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
         }
         const width = naturalWidth(albums[mod(absIndex, albums.length)].cover, u);
         const frameEl = frameRefs.current.get(absIndex);
-        const visW = visibleWidthFor(width, bandW, height, u);
-        if (frameEl) writeIfChanged(frameEl, "transform", frameTransformFor(vw / 2, y, width, visW, height, openH), written);
+        const visW = visibleWidthFor(width, bandW, open);
+        if (frameEl) {
+          writeIfChanged(frameEl, "transform", frameTransformFor(vw / 2, y, width, visW, height, openH), written);
+          writeIfChanged(frameEl, "visibility", shown ? "visible" : "hidden", written);
+        }
         const counterEl = counterRefs.current.get(absIndex);
         if (counterEl) {
           writeIfChanged(counterEl, "transform", counterScaleFor(width, visW, height, openH), written, "counterScale");
@@ -667,10 +719,11 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
         const imageEl = imageRefs.current.get(absIndex);
         if (imageEl) {
           const targetHeight = absIndex === activeIdxRef.current ? openH : band;
+          // The drift follows the flat frame: the wheel's squash is a view.
           const folding =
-            Math.abs(absIndex - activeIdxRef.current) <= 1 && Math.abs(height - targetHeight) > OPEN_EPSILON_PX;
+            Math.abs(absIndex - activeIdxRef.current) <= 1 && Math.abs(flatFrame.height - targetHeight) > OPEN_EPSILON_PX;
           if (folding || !driftRef.current.has(absIndex)) {
-            driftRef.current.set(absIndex, driftPxFor(absIndex, activeIdxRef.current, height, u));
+            driftRef.current.set(absIndex, driftPxFor(absIndex, activeIdxRef.current, flatFrame.height, u));
           }
           writeIfChanged(imageEl, "transform", driftTransformFor(driftRef.current.get(absIndex)!), written, "drift");
         }
@@ -767,6 +820,11 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
           encajando: snapIdxRef.current !== null,
           apertura: Object.fromEntries(opennessRef.current),
           zona: zone ? { top: zone.top, bottom: zone.top + zoneH, height: zoneH } : null,
+          // Spec 028: the wheel, in px within the zone.
+          rueda: (() => {
+            const w = wheelFor(zoneH, u);
+            return { centro: w.centre, plana: w.flat, radio: w.radius };
+          })(),
         };
       },
     };
@@ -776,7 +834,8 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
   }, [albums]);
 
   const { u, vw, zoneTop, zoneH } = geo;
-  const activeInit = initialFrame.get(activeIdx)!;
+  const activeInit = projectFrame(initialFrame.get(activeIdx)!, 0, initialWheel);
+  const bandLeft = (vw - bandWidthFor(albums, u, vw)) / 2;
   const slideIndices = Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
 
   return (
@@ -792,8 +851,8 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
         onPointerCancel={onPointerUp}
       >
         <div className="absolute inset-0 overflow-hidden">
-          <div ref={rowRef} className="absolute inset-x-0 top-0" style={{ height: zoneH, willChange: "transform" }}>
-            {/* The info block (amendment 2): under the open photo, moving
+          <div ref={rowRef} className="absolute inset-x-0 top-0" style={{ height: zoneH }}>
+            {/* The info block: under the open photo, moving
                 with it; only its text changes with the album. Before the
                 slides in the DOM, so they paint over it. */}
             <div
@@ -822,7 +881,8 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
             </div>
             {slideIndices.map((absIndex) => {
               const album = albums[mod(absIndex, albums.length)];
-              const init = initialFrame.get(absIndex)!;
+              const flatInit = initialFrame.get(absIndex)!;
+              const init = projectFrame(flatInit, 0, initialWheel);
               return (
                 <Lamina
                   key={absIndex}
@@ -836,9 +896,10 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
                   initial={{
                     height: init.height,
                     y: init.y,
+                    open: flatInit.open,
                     dir: directionSnapshot,
-                    drift: driftPxFor(absIndex, activeIdx, init.height, u),
-                    onScreen: init.y + init.height > 0 && init.y < zoneH,
+                    drift: driftPxFor(absIndex, activeIdx, flatInit.height, u),
+                    onScreen: init.height > HIDDEN_BELOW_PX && init.y + init.height > 0 && init.y < zoneH,
                   }}
                   frameRefs={frameRefs}
                   counterRefs={counterRefs}
@@ -848,11 +909,12 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
                 />
               );
             })}
-            {/* Amendment 2: each band's name and number, on the right, after
+            {/* Each band's name and number, on the left (spec 028), after
                 the slides so they paint on the bands. Placed by the loop. */}
             {slideIndices.map((absIndex) => {
               const album = albums[mod(absIndex, albums.length)];
-              const init = initialFrame.get(absIndex)!;
+              const flatInit = initialFrame.get(absIndex)!;
+              const init = projectFrame(flatInit, 0, initialWheel);
               return (
                 <div
                   key={`nombre-${absIndex}`}
@@ -862,13 +924,13 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
                   }}
                   data-tira-nombre={album.slug}
                   aria-hidden
-                  className="pointer-events-none absolute left-0 top-0 flex w-full items-center justify-end"
+                  className="pointer-events-none absolute left-0 top-0 flex w-full items-center justify-start"
                   style={{
                     height: BAND_U * u,
-                    paddingRight: SIDE_U * u,
-                    gap: SIDE_U * u,
-                    transform: `translateY(${init.y + init.height / 2 - (BAND_U * u) / 2}px)`,
-                    opacity: clamp(1 - 3 * init.open, 0, 1),
+                    paddingLeft: bandLeft + LABEL_LEFT_U * u,
+                    gap: LABEL_GAP_U * u,
+                    transform: `translateY(${init.y + init.height / 2 - (BAND_U * u) / 2}px) scaleY(${(Math.max(init.height, 0) / (BAND_U * u)).toFixed(4)})`,
+                    opacity: init.height > HIDDEN_BELOW_PX ? clamp(1 - 3 * flatInit.open, 0, 1) : 0,
                   }}
                 >
                   <span className="text-[12px] font-medium uppercase tracking-[0.18em] text-white">{album.title}</span>

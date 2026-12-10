@@ -12,9 +12,20 @@
     - `medir-carrusel --geometria`: base guardada. La referencia de la 012 (`evidencia/2026-10-26_012-geometria-ref.json`) no esta en `evidencia/`, asi que se compara contra esta base.
     - **Movil:** `iphone`, `iphone-max`, `ipad-mini` e `ipad` dan 20 de 20 cada uno; `ipad --horizontal`, 9 de 9 (CA4 de la 024, carrusel de escritorio).
     - **CA11** (`next start`, `iphone-max --cpu 4`): 2056 frames en los deslizamientos y **0 de mas de 50 ms**, el peor de 16,8 ms. Sin CPU x4 (`next dev`): 0 en los cuatro perfiles.
-- [ ] **T2** · La rueda: geometria nueva, proyeccion, nombres a la izquierda, `+` negro
+- [x] **T2** · La rueda: geometria nueva, proyeccion, nombres a la izquierda, `+` negro
   - Fichero(s): `src/motion/TiraAlbumesMovil.tsx`, `src/components/movil/MenuMovil.tsx`
   - Comprobacion: capturas en `iphone`, `iphone-max` e `ipad-mini`, en reposo y a mitad de un deslizamiento; CA2; escritorio a 0 px (CA1)
+  - **Hecho:**
+    - `computeFrame` sigue dando la tira plana y `projectFrame` la pasa por la rueda (`project`): plana en la huella de la abierta, despues `F + R·sen(t/R)`. La fila ya no lleva `-offsetPx`: cada lamina se escribe donde la ve la rueda.
+    - Una banda con alto < 0,5 px se oculta, y la contraescala nunca divide por 0.
+    - El ancho visible sale de la apertura. Los nombres van a la izquierda, con `scaleY` del alto visible.
+    - La sonda expone `rueda`. El `+` queda siempre `#111111`.
+  - **Medido** (`next dev`, capturas en `028-t2/` del scratchpad), alto de las bandas en reposo de dentro afuera:
+    - `iphone` (390 × 664): R = 88,8 px; 25,9, 16,8 y 3,1 px;
+    - `iphone-max`: R = 107,5 px; 28,9, 20,5 y 7,2 px;
+    - `ipad-mini` (768 × 1024, 520u de alto): R = 91,1 px; **una sola banda por lado**, de 40,3 px. Se enseña a Javi.
+    - A mitad de un deslizamiento, la que llega crece, la que se va se pliega, y la consola queda sin errores.
+  - **CA1:** escritorio 636 de 639 (3 fallos de CA11 reduced de `transicion`, ruido de T0), las 7 capturas a 0 px y `medir-carrusel --comparar` a 0 px en los cuatro pasos. **CA2:** `ipad --horizontal`, 9 de 9 (`2026-12-10_028-t2-*.txt`).
 - [ ] **T3** · Medida de la 028: CA3 a CA7 en `carrusel-movil`
   - Fichero(s): `scripts/lib/carruselMovil.mjs`
   - Comprobacion: CA3 a CA10 en los cuatro perfiles moviles; antes de T2 (con `git stash`) CA3, CA4 y CA6 fallan

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRutaSinIdioma, useT } from "@/i18n/hooks";
+import { useT } from "@/i18n/hooks";
 import { useSyncExternalStore } from "react";
 import { PANEL_ID, fijarPanel, panelAbierto, suscribirPanel } from "./panel";
 
@@ -22,10 +22,9 @@ export const CAJA_MENU = "right-[9px] top-[9px] h-11 w-11 movil-h:right-[35px] m
 
 export default function MenuMovil() {
   const abierto = useSyncExternalStore(suscribirPanel, panelAbierto, () => false);
-  // Spec 024, amendment 2 (Javi, 2026-12-03: «el + habría que hacerlo
-  // visible»): /albums is the strip edge to edge, so the icon always sits on
-  // a dark band there. White on /albums, #111111 everywhere else.
-  const sobreTira = useRutaSinIdioma() === "/albums";
+  // #111111 on every route: since spec 028 the /albums strip is a wheel on
+  // white, so the icon no longer sits on a dark band there (spec 024's
+  // amendment 2 made it white on /albums).
   const tr = useT();
   return (
     <button
@@ -35,7 +34,7 @@ export default function MenuMovil() {
       aria-expanded={abierto}
       data-menu-movil=""
       onClick={() => fijarPanel(true)}
-      className={`hidden movil:fixed movil:z-40 movil:flex movil:items-center movil:justify-center ${CAJA_MENU} ${sobreTira ? "text-white" : "text-[#111111]"}`}
+      className={`hidden movil:fixed movil:z-40 movil:flex movil:items-center movil:justify-center ${CAJA_MENU} text-[#111111]`}
     >
       {/* Javi, 2026-12-03: «el más, con un icono más grueso y visible». */}
       <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden>
