@@ -46,7 +46,7 @@ Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores y se commi
   - **Hecho:** en `draw()`, `dpr = esMovilAlCargar() ? Math.min(dpr, 2) : dpr` (el unico uso del dpr en el atlas).
   - **Medido el 2026-12-09** (`2026-12-09_027-t3-*.txt`):
     - CA10 y la invariante del buffer, ok en `iphone` (780 × 1078, antes 1170 × 1617), `iphone-max` (860 × 1267) e `ipad-mini` (1536 × 1837, ya a dpr 2).
-    - CA11 (`next build` + `next start`, cpu x4): arrastre en `iphone-max` **9 → 2 frames > 50 ms** (pellizco 4 → 3); en `ipad-mini` **57 → 55** (pellizco 28 → 33): no mejora, como era de esperar a dpr 2. **Anotado para Javi.**
+    - CA11 (`next build` + `next start`, cpu x4): arrastre en `iphone-max` **9 → 2 frames > 50 ms** (pellizco 4 → 3); en `ipad-mini` **57 → 55** (pellizco 28 → 33): no mejora, como era de esperar a dpr 2. **Anotado para Javi; se deja como esta (2026-12-10).**
     - CA1: las 7 capturas de escritorio iguales a la base; tsc y lint ok, consola 0. Fallos de tiempos y B10, la familia de entorno de T2.
 - [x] **T4** · Reposo: leyenda, credito, `VIEW ALL` y fuera `RESET VIEW`
   - **Fichero(s):** `src/motion/Atlas.tsx`, solo clases `movil:` y `data-*`.
@@ -96,7 +96,7 @@ Pasos atomicos, en orden. Cada uno deja el sitio cargando sin errores y se commi
   - **Fichero(s):** `AtlasHoja.tsx`, `Atlas.tsx` (`"hoja-h"`), `globals.css` (`movil-h:`).
   - **Comprobacion:** CA14, y CA4, CA6 y CA7 en `iphone --horizontal` (`en` y `es`); `ipad --horizontal` con el visor lateral (CA1); capturas de la hoja en horizontal para Javi (no hay frame: maqueta propuesta).
   - **Hecho:** la hoja a la derecha ya existia desde T5 (CA14 en verde). Las capturas destaparon dos defectos que la seccion no veia:
-    - con la hoja abierta, el subtitulo quedaba **cortado a media palabra** («5 COUN»): CA4 saltaba los textos tapados del todo y no miraba los tapados a medias. La seccion lo mide ahora («cortado por la hoja», en rojo antes del arreglo) y el subtitulo se oculta con `visibility` mientras la hoja horizontal esta abierta (`[body:has([data-atlas-hoja=h])_&]:invisible`): no se mueve nada y el globo no salta. **Propuesta, a validar por Javi.**
+    - con la hoja abierta, el subtitulo quedaba **cortado a media palabra** («5 COUN»): CA4 saltaba los textos tapados del todo y no miraba los tapados a medias. La seccion lo mide ahora («cortado por la hoja», en rojo antes del arreglo) y el subtitulo se oculta con `visibility` mientras la hoja horizontal esta abierta (`[body:has([data-atlas-hoja=h])_&]:invisible`): no se mueve nada y el globo no salta. **Propuesta aprobada por Javi (2026-12-10, «está bien»).**
     - en reposo, la leyenda quedaba a 16 px del borde, bajo la muesca del iPhone de lado; el titulo esta a 47 px. `movil-h:` alinea la leyenda con el titulo (47 px) y `VIEW ALL` con el `+` (35 px).
   - **Medido el 2026-12-10** (`2026-12-10_027-t8-*.txt`):
     - `atlas-movil` entera en verde (15 de 15) en `iphone --horizontal` (`en` y `es`) e `iphone`; CA14 y CA4 con la hoja abierta tambien en `iphone-max --horizontal`. `ipad --horizontal`: visor lateral (CA1).
