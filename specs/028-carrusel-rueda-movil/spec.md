@@ -96,3 +96,17 @@ Todos en la seccion `carrusel-movil` de `scripts/diagnostico.mjs`, en `iphone`, 
 2. **Bandas visibles:** «las que quepan pero considerando el ratio de estrechamiento, en el caso del movil la siguiente no existiria casi porque quedaria muy estrecha». La rueda acaba donde la curva llega a 0, y su radio se ajusta al alto disponible: la tercera banda casi no existe en el telefono.
 3. **Medidas:** las de la imagen.
 4. **Orden con la 024:** primero esta spec; la transicion de la 024 (T3, T4) despues, sobre la geometria nueva.
+
+## Enmienda 1 (Javi, 2026-12-11): estrechamiento, sin rueda
+
+Tras verlo en el preview: «no se trata de hacer el efecto rueda como tal […] las silvers no se pueden cortar por los márgenes superior e inferior […] que las silvers más pegadas a las fotos tengan la anchura que tienen ahora pero las que hay detrás tengan menos […] No necesito esa torsión cilíndrica […] Espero una animación más minimalista».
+
+Sustituye la proyeccion de cilindro de T2 (`src/motion/TiraAlbumesMovil.tsx`, `taperFor` / `projectFrame`):
+
+- La tira se sigue colocando plana (fisica intacta). Cada lamina se ve con su centro desplazado por un estrechamiento continuo: plano hasta el centro de la primera banda en reposo; mas alla, cada paso conserva `r = 0,7` del anterior (alto de banda y hueco). En reposo: 28u, 19,6u, 13,7u…
+- Solo se estrecha la banda; la parte que se abre de la foto nunca, y la foto nunca se deforma (contraescala).
+- El nombre y el numero ya no se aplastan: se funden cuando su banda baja de 0,6 a 0,4.
+- Ninguna banda cruza los limites (60 px bajo el borde superior, por el `+`, y 60 px sobre el inferior): se funde en sus ultimos 12 px antes de tocarlos y se oculta.
+- CA3 a CA7 se miden con esa formula (`scripts/lib/carruselMovil.mjs`, sonda `__tira.estado.estrechamiento`).
+
+Medido (dev, 2026-12-11): iphone, iphone-max e ipad 21/21; en los deslizamientos ninguna banda cambia mas de 0,7 px de alto entre frames y ningun frame pasa de 50 ms. **iPad mini: 19/21**: a 28u (55 px) la primera banda no cabe entre la abierta y el `+`, asi que no se ve ninguna banda. Pendiente de decision de Javi.

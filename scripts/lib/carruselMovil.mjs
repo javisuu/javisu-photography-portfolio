@@ -9,8 +9,9 @@
 // la tira, u (window.__tira.estado.u: ancho / 390 en vertical); la tipografia
 // no. En horizontal (movil-h) las medidas de CA5 y CA6 llegan con la enmienda
 // de T5: hasta entonces se mide CA7. Desde la spec 028 (2026-12-10), la tira
-// es una rueda sobre blanco: CA5 a CA7 miden esa geometria (CA3 a CA7 de la
-// 028), con la formula de la rueda y el radio que da la sonda.
+// va sobre blanco y sus bandas se estrechan al alejarse (enmienda 1, sin
+// rueda): CA5 a CA7 miden esa geometria (CA3 a CA7 de la 028), con la
+// formula del estrechamiento y los valores que da la sonda.
 //
 // Lee la tira por atributos `data-*` que no cambian nada visible:
 // data-tira, data-tira-lamina=<slug>, data-tira-abierta, data-tira-panel,
@@ -54,8 +55,10 @@ async function medir(p) {
       const sp = panel && getComputedStyle(panel);
       return {
         slug: f.getAttribute("data-tira-lamina"), abierta: f.hasAttribute("data-tira-abierta"),
-        // Spec 028: las que la rueda ha plegado del todo, ocultas y de 0,01 px.
+        // Spec 028: las que no caben, ocultas; las que cruzan el limite, a
+        // medio fundir.
         oculta: getComputedStyle(f).visibility === "hidden",
+        op: parseFloat(getComputedStyle(f).opacity),
         caja: caja(f), img: caja(img), ratio: (+img.getAttribute("width")) / (+img.getAttribute("height")),
         panel: sp ? { color: sp.backgroundColor, opacidad: parseFloat(sp.opacity), grano: /grano/.test(sp.backgroundImage) } : null,
       };
@@ -110,21 +113,25 @@ function ca5(m, u) {
   // Spec 028: a 16u de cada borde.
   const anchoBanda = Math.min(Math.max(...m.laminas.map(ancho)), m.vw - 2 * LADO * u);
   const vs = visibles(m);
-  // La rueda (spec 028, CA3): la banda k de cada lado, plana en linea recta
-  // a HUECO + (k-1)·PASO del borde de la zona plana, se ve donde la lleva
-  // y = plana + R·sen(t/R), hasta un cuarto de vuelta.
-  const rueda = m.estado?.rueda;
-  const cy = rueda ? (m.estado.zona?.top ?? 0) + rueda.centro : null;
-  const proy = (t) => rueda.plana + rueda.radio * Math.sin(Math.min(t, (rueda.radio * Math.PI) / 2) / rueda.radio);
-  if (!rueda) errores.push("sin rueda en la sonda");
+  // El estrechamiento (spec 028, enmienda 1): la banda k de cada lado
+  // (k = 0 la pegada a la abierta) tiene BANDA·r^k de alto y su centro a
+  // inicio + paso·(1 − r^k)/(−ln r) del centro; la primera, entera y donde
+  // siempre. Ninguna que se vea, ni fundida, sale de los limites (bajo el +
+  // y sobre el pie).
+  const es = m.estado?.estrechamiento;
+  const cy = es ? (m.estado.zona?.top ?? 0) + es.centro : null;
+  if (!es) errores.push("sin estrechamiento en la sonda");
   else for (const lado of [-1, 1]) {
+    const ln = -Math.log(es.ratio);
     const bandas = vs.filter((l) => !l.abierta && Math.sign((l.caja.t + l.caja.b) / 2 - cy) === lado)
       .sort((a, b) => Math.abs((a.caja.t + a.caja.b) / 2 - cy) - Math.abs((b.caja.t + b.caja.b) / 2 - cy));
+    if (!bandas.length) errores.push(`sin bandas ${lado > 0 ? "abajo" : "arriba"}`);
     bandas.forEach((l, k) => {
-      const t1 = (HUECO + k * (BANDA + HUECO)) * u, t2 = t1 + BANDA * u;
-      const cerca1 = cy + lado * proy(t1), lejos1 = cy + lado * proy(t2);
-      const [et, eb] = lado > 0 ? [cerca1, lejos1] : [lejos1, cerca1];
-      if (!cerca(l.caja.t, et) || !cerca(l.caja.b, eb)) errores.push(`${l.slug} banda ${lado > 0 ? "abajo" : "arriba"} ${k + 1}: ${r1(l.caja.t)}..${r1(l.caja.b)} (${r1(et)}..${r1(eb)})`);
+      const h = BANDA * u * es.ratio ** k;
+      const c = cy + lado * (es.inicio + (es.paso * (1 - es.ratio ** k)) / ln);
+      if (!cerca(l.caja.t, c - h / 2) || !cerca(l.caja.b, c + h / 2)) errores.push(`${l.slug} banda ${lado > 0 ? "abajo" : "arriba"} ${k + 1}: ${r1(l.caja.t)}..${r1(l.caja.b)} (${r1(c - h / 2)}..${r1(c + h / 2)})`);
+      const [lt, lb] = es.limites.map((x) => x + (m.estado.zona?.top ?? 0));
+      if (l.op > 0 && (l.caja.t < lt - 0.5 || l.caja.b > lb + 0.5)) errores.push(`${l.slug} fuera de los limites ${r1(lt)}..${r1(lb)}: ${r1(l.caja.t)}..${r1(l.caja.b)}`);
     });
   }
   for (const l of vs) {
@@ -150,9 +157,13 @@ function ca6(m, u) {
   // Cada banda visible lleva su nombre y su numero, dentro de ella, a la
   // izquierda (spec 028, CA5): el nombre a 12u de su borde, blanco; el
   // numero en #888888.
+  // Enmienda 1: el nombre nunca se aplasta (su caja mide una banda entera)
+  // y solo lo llevan, entero, las bandas enteras de al menos 0,6 de alto.
   for (const v of visibles(m).filter((l) => !l.abierta)) {
     const cy = (v.caja.t + v.caja.b) / 2;
     const n = m.nombres.find((x) => x.slug === v.slug && cerca((x.caja.t + x.caja.b) / 2, cy));
+    if (n && !cerca(n.caja.h, BANDA * u)) errores.push(`${v.slug}: nombre aplastado (${r1(n.caja.h)} px, ${r1(BANDA * u)})`);
+    if (v.op < 0.99 || v.caja.h < 0.6 * BANDA * u - 0.5) continue;
     if (!n || n.op < 0.99) { errores.push(`${v.slug}: sin nombre en la banda (${r1(cy)})`); continue; }
     const [nom, num] = n.spans;
     if (!nom || !num || nom.caja.r > v.caja.r + 0.5 || num.caja.r > v.caja.r + 0.5 || nom.caja.t < v.caja.t - 0.5 || nom.caja.b > v.caja.b + 0.5) errores.push(`${v.slug}: nombre fuera de la banda`);
@@ -181,7 +192,7 @@ function ca7(m) {
   if (m.barra) errores.push(`barra visible en /albums`);
   if (!m.info || m.info.b > m.vvh + 0.5) errores.push(`bloque ${r1(m.info?.b)} bajo el viewport ${r1(m.vvh)}`);
   if (!ab || ab.caja.t < -0.5 || ab.caja.b > m.vvh + 0.5) errores.push(`abierta ${r1(ab?.caja.t)}..${r1(ab?.caja.b)} fuera del viewport`);
-  // Spec 028 (CA4): la rueda acaba dentro de la pantalla y por debajo del
+  // Spec 028 (CA4): la tira acaba dentro de la pantalla y por debajo del
   // + del menu: ninguna banda cortada por el borde.
   const vs = visibles(m);
   const cortada = vs.filter((v) => v.caja.t < -0.5 || v.caja.b > m.vvh + 0.5);
@@ -237,7 +248,7 @@ export async function seccionCarruselMovil({ browser, BASE, CTX, log, rule, addI
     log("  horizontal: CA5 y CA6 esperan las medidas de T5");
   } else {
     const e5 = medidas.flatMap((m) => ca5(m, u));
-    addInv("/albums", "carrusel-movil · CA3 (028) rueda en reposo (abierta 292,5u, bandas 28u a 16u del borde por la formula de la rueda, velo)", !e5.length, e5.slice(0, 6).join("; "));
+    addInv("/albums", "carrusel-movil · CA3 (028) reposo (abierta 292,5u, bandas a 16u del borde, la primera de 28u y las demas estrechandose, velo)", !e5.length, e5.slice(0, 6).join("; "));
     const e6 = medidas.flatMap((m) => ca6(m, u));
     addInv("/albums", "carrusel-movil · CA5 (028) bloque bajo la abierta, tipografia, nombre y numero a la izquierda de cada banda", !e6.length, e6.slice(0, 6).join("; "));
   }
@@ -299,7 +310,7 @@ async function grabar(p) {
             const i = +l.getAttribute("data-tira-indice"), bb = l.getBoundingClientRect();
             return { i, c: (bb.top + bb.bottom) / 2, h: getComputedStyle(l).visibility === "hidden" ? 0 : bb.height, open: e.apertura?.[i] ?? 0 };
           }),
-          centro: e.rueda ? (e.zona?.top ?? 0) + e.rueda.centro : null,
+          centro: e.estrechamiento ? (e.zona?.top ?? 0) + e.estrechamiento.centro : null,
         });
       }
       requestAnimationFrame(f);
@@ -379,7 +390,9 @@ function comprobarRueda(reg, u) {
     }
     if (previo) for (const b of r.bandas) {
       const a = previo.get(b.i);
-      if (a == null || b.open > 0.001) continue;
+      // Una que se oculta al salir de los limites ya llega fundida: solo
+      // cuenta el cambio entre dos frames en que se ve.
+      if (a == null || a === 0 || b.h === 0 || b.open > 0.001) continue;
       const d = Math.abs(b.h - a);
       rueda.salto = Math.max(rueda.salto, d);
       if (d > tope) rueda.errores.push(`t ${r1(r.t)}: banda ${b.i} salta ${r1(d)} px`);
@@ -434,8 +447,8 @@ async function gestos({ browser, BASE, CTX, log, addInv }) {
   addInv("/albums", "carrusel-movil · CA8 deslizar cambia a medio paso y se asienta centrada", !e8.length, e8.slice(0, 6).join("; "));
   {
     const e7 = rueda.errores.slice(0, 6);
-    log(`  CA7 (028) rueda en los deslizamientos lentos: ${rueda.frames} frames · mayor cambio de alto entre frames ${r1(rueda.salto)} px (max ${r1(BANDA * u / 4)})`);
-    addInv("/albums", "carrusel-movil · CA7 (028) la rueda: las bandas menguan al alejarse, sin saltos", !rueda.errores.length && rueda.frames > 0, e7.join("; ") || `${rueda.frames} frames`);
+    log(`  CA7 (028) estrechamiento en los deslizamientos lentos: ${rueda.frames} frames · mayor cambio de alto entre frames ${r1(rueda.salto)} px (max ${r1(BANDA * u / 4)})`);
+    addInv("/albums", "carrusel-movil · CA7 (028) las bandas menguan al alejarse, sin saltos", !rueda.errores.length && rueda.frames > 0, e7.join("; ") || `${rueda.frames} frames`);
   }
 
   // CA9: solo transform y opacity; el despliegue con una flecha.

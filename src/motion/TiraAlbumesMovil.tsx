@@ -19,12 +19,16 @@
 //   open photo and moves with it: the open slide's footprint is H + 74u;
 // - every band carries its album's name and number on the left;
 // - at rest, the open slide plus its info block is centred in the screen;
-// - THE WHEEL: computeFrame still lays the strip out flat (the physics is
-//   untouched), and every slide's top and bottom edges then go through
-//   `project`: flat within the open slide's footprint around the centre,
-//   beyond it a cylinder of radius R seen head-on, so bands and gaps shrink
-//   as a cosine the further they are and vanish at a quarter turn. R fits
-//   the height left («las que quepan», Javi's answer 2).
+// - THE TAPER (amendment 1, Javi 2026-12-11: «las silvers más pegadas a
+//   las fotos tengan la anchura que tienen ahora pero las que hay detrás
+//   tengan menos», no cylinder): computeFrame still lays the strip out flat
+//   (the physics is untouched); each slide's centre then goes through
+//   `taperPos`, flat up to the first band's centre at rest, beyond it every
+//   step shrinking by TAPER_R, and its band (never the photo's opening
+//   part, never its label) thins by the same factor. A band that doesn't
+//   fit between the limits under the menu and above the bottom is never
+//   cut: it fades out just before reaching them («las que quepan»,
+//   answer 2).
 //
 // Only mounted on the mobile path (CarruselAlbumes.tsx), never on the server,
 // so it may read `window` from its first render.
@@ -72,11 +76,16 @@ const SIDE_U = 16;
 // Each band's name: from the band's left edge, and to its number.
 const LABEL_LEFT_U = 12;
 const LABEL_GAP_U = 12;
-// The wheel's radius, at most; and the room kept clear above its top for the
-// menu icon (44 px at 9 px from the edge) and below its bottom, in px.
-const WHEEL_U = 105;
-const WHEEL_CLEAR_PX = 60;
+// Each step away beyond the first band keeps this much of the one before.
+const TAPER_R = 0.7;
+// The room kept clear above the strip for the menu icon (44 px at 9 px
+// from the edge) and below it, in px.
+const CLEAR_PX = 60;
 const HIDDEN_BELOW_PX = 0.5;
+const FIT_FADE_PX = 12;
+// A band's name fades out as its band thins from this factor to the next.
+const LABEL_FADE_FROM = 0.6;
+const LABEL_FADE_TO = 0.4;
 // Where the title starts under the photo (Javi's frame: glyphs ~18u down).
 const INFO_TOP_U = 12;
 // The desktop step (S + GAP in carouselGeometry.ts): every desktop constant
@@ -126,34 +135,53 @@ function naturalWidth(cover: Pick<Photo, "width" | "height">, u: number) {
   return OPEN_U * u * (cover.width / cover.height);
 }
 
-// The wheel: its centre (the strip's middle), the half-height F of the flat
-// zone (the open slide's footprint) and the radius R, all in px.
-type Wheel = { centre: number; flat: number; radius: number };
-function wheelFor(zoneH: number, u: number): Wheel {
-  const flat = ((OPEN_U + INFO_U) / 2) * u;
-  const radius = Math.max(1, Math.min(WHEEL_U * u, zoneH / 2 - flat - WHEEL_CLEAR_PX));
-  return { centre: zoneH / 2, flat, radius };
+// The taper, in px: the strip's middle, where it starts (the first band's
+// centre at rest, beyond the open slide's footprint), the step, -ln r, and
+// the limits a band must stay within.
+type Taper = { centre: number; start: number; step: number; ln: number; top: number; bottom: number };
+function taperFor(zoneH: number, u: number): Taper {
+  const start = ((OPEN_U + INFO_U) / 2 + GAP_U + BAND_U / 2) * u;
+  return { centre: zoneH / 2, start, step: STEP_U * u, ln: -Math.log(TAPER_R), top: CLEAR_PX, bottom: zoneH - CLEAR_PX };
 }
-// A y of the flat strip to the y seen on the wheel.
-function project(y: number, { centre, flat, radius }: Wheel) {
-  const d = y - centre;
-  const a = Math.abs(d);
-  if (a <= flat) return y;
-  const t = a - flat;
-  const v = t >= (radius * Math.PI) / 2 ? radius : radius * Math.sin(t / radius);
-  return centre + Math.sign(d) * (flat + v);
+// How much a band keeps at a distance a from the middle (1 up to the start),
+// and where it is seen: the integral of that, so it never jumps.
+function taperScale(a: number, t: Taper) {
+  return a <= t.start ? 1 : Math.exp((-t.ln * (a - t.start)) / t.step);
+}
+function taperPos(a: number, t: Taper) {
+  return a <= t.start ? a : t.start + (t.step * (1 - taperScale(a, t))) / t.ln;
 }
 // A slide's photo frame, flat (from computeFrame, before the strip's offset)
-// to what is seen: its top and visible height.
-function projectFrame(f: { y: number; height: number }, offset: number, wheel: Wheel) {
-  const top = project(f.y - offset, wheel);
-  const bottom = project(f.y - offset + f.height, wheel);
-  return { y: top, height: bottom - top };
+// to what is seen: its top, its visible height (the band thinned, the
+// opening part as it is), the taper factor and how much of it fits.
+function projectFrame(f: { y: number; height: number }, offset: number, t: Taper) {
+  const c = f.y - offset + f.height / 2;
+  const d = c - t.centre;
+  const a = Math.abs(d);
+  const s = taperScale(a, t);
+  const bandPx = t.step * (BAND_U / STEP_U);
+  const height = Math.max(0, f.height - bandPx + bandPx * s);
+  const seenC = t.centre + Math.sign(d) * taperPos(a, t);
+  const y = seenC - height / 2;
+  // Room left between its far edge and the limit: it fades out over the
+  // last FIT_FADE_PX, so no band ever crosses a limit, not even faded.
+  const room = Math.min(t.bottom - (y + height), y - t.top);
+  const fit = height > 0 ? clamp(room / FIT_FADE_PX, 0, 1) : 0;
+  return { y, height, s, fit };
 }
 
 function slotsPerSide(zoneH: number, u: number) {
-  const { flat, radius } = wheelFor(zoneH, u);
-  return Math.ceil((flat + (radius * Math.PI) / 2) / (STEP_U * u)) + 2;
+  const t = taperFor(zoneH, u);
+  // Steps beyond the start until a band falls past the limit (or is all but
+  // gone, if the taper's end fits on screen).
+  const room = (zoneH / 2 - CLEAR_PX - t.start) / t.step;
+  const need = room * t.ln;
+  const cap = Math.log(0.05) / Math.log(TAPER_R);
+  const n = room <= 0 ? 0 : need >= 1 ? cap : Math.min(cap, -Math.log(1 - need) / t.ln);
+  return Math.ceil(t.start / t.step + n) + 2;
+}
+function labelFade(s: number) {
+  return clamp((s - LABEL_FADE_TO) / (LABEL_FADE_FROM - LABEL_FADE_TO), 0, 1);
 }
 
 // `height`: the photo frame's visible height; `y`: the top of the slide's
@@ -225,13 +253,13 @@ function bandWidthFor(albums: AlbumWithCover[], u: number, vw: number) {
   // 16u from each edge (spec 028): a landscape cover widens to 390u open.
   return Math.min(widest, vw - 2 * SIDE_U * u);
 }
-// From the openness, not the visible height: the wheel squashes an open
-// slide on its way out, and that must not narrow it.
+// From the openness, not the visible height: the taper thins a band, and
+// that must not narrow it.
 function visibleWidthFor(width: number, bandW: number, open: number) {
   return bandW + (width - bandW) * clamp(open, 0, 1);
 }
-// A slide the wheel has folded away is drawn 0.01 px tall (and hidden), so
-// the counter-scale never divides by 0.
+// A slide's height is clamped at 0.01 px, so the counter-scale never
+// divides by 0.
 function frameTransformFor(cx: number, y: number, width: number, visW: number, height: number, openH: number) {
   return `translate(${cx - visW / 2}px, ${y}px) scale(${visW / width}, ${Math.max(height, 0.01) / openH})`;
 }
@@ -245,7 +273,7 @@ function driftTransformFor(driftPx: number) {
   return `translateY(${driftPx}px)`;
 }
 
-type WrittenStyle = Partial<Record<"transform" | "counterScale" | "pinnedOrigin" | "drift" | "panel" | "visibility", string>>;
+type WrittenStyle = Partial<Record<"transform" | "counterScale" | "pinnedOrigin" | "drift" | "panel" | "visibility" | "opacity", string>>;
 
 function writeIfChanged(
   el: HTMLElement,
@@ -268,8 +296,8 @@ type SlideProps = {
   vw: number;
   bandW: number;
   // First-paint geometry only; from then on the physics loop owns it.
-  // `y`/`height`: as seen on the wheel; `open`: the slide's openness.
-  initial: { height: number; y: number; open: number; dir: number; drift: number; onScreen: boolean };
+  // `y`/`height`/`fit`: as seen through the taper; `open`: its openness.
+  initial: { height: number; y: number; fit: number; open: number; dir: number; drift: number; onScreen: boolean };
   frameRefs: React.RefObject<Map<number, HTMLDivElement>>;
   counterRefs: React.RefObject<Map<number, HTMLDivElement>>;
   imageRefs: React.RefObject<Map<number, HTMLImageElement>>;
@@ -327,7 +355,8 @@ const Lamina = memo(function Lamina({
         maxWidth: "none",
         transformOrigin: "0 0",
         transform: frameTransformFor(vw / 2, initial.y, width, visW, initial.height, openH),
-        visibility: initial.height > HIDDEN_BELOW_PX ? undefined : "hidden",
+        visibility: initial.height > HIDDEN_BELOW_PX && initial.fit > 0 ? undefined : "hidden",
+        opacity: initial.fit < 1 ? initial.fit.toFixed(3) : undefined,
       }}
     >
       <div
@@ -448,7 +477,7 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
   const lo = activeIdx - sps;
   const hi = activeIdx + sps;
   const initialFrame = computeFrame(activeIdx, new Map([[activeIdx, 1]]), lo, hi, geo.zoneH, geo.u);
-  const initialWheel = wheelFor(geo.zoneH, geo.u);
+  const initialTaper = taperFor(geo.zoneH, geo.u);
   const activeAlbum = albums[mod(activeIdx, albums.length)];
 
   // The strip zone: the whole root, i.e. the whole screen (amendment 2).
@@ -665,11 +694,11 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
       }
 
       // 5. Write. Spec 028: the row no longer carries -offsetPx; every
-      // slide is written where the wheel shows it (projectFrame folds the
-      // offset in), since the wheel is a function of the screen position.
+      // slide is written where the taper shows it (projectFrame folds the
+      // offset in), since the taper is a function of the screen position.
       const travelDir = travelDirRef.current;
       const offset = offsetPxRef.current;
-      const wheel = wheelFor(zoneH, u);
+      const taper = taperFor(zoneH, u);
       const bandW = bandWidthFor(albums, u, vw);
       const frame = computeFrame(activeIdxRef.current, opennessRef.current, frameLo, frameHi, zoneH, u);
       // The info block hangs under the active slide's photo as seen, and
@@ -678,7 +707,7 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
       const activeFrame = frame.get(activeIdxRef.current);
       const infoEl = infoRef.current;
       if (infoEl && activeFrame) {
-        const seen = projectFrame(activeFrame, offset, wheel);
+        const seen = projectFrame(activeFrame, offset, taper);
         const infoTransform = `translateY(${seen.y + seen.height}px)`;
         if (infoEl.style.transform !== infoTransform) infoEl.style.transform = infoTransform;
         const infoOpacity = (activeFrame.open ** 2).toFixed(3);
@@ -686,16 +715,16 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
       }
       frame.forEach((flatFrame, absIndex) => {
         const { open } = flatFrame;
-        const { y, height } = projectFrame(flatFrame, offset, wheel);
-        const shown = height > HIDDEN_BELOW_PX;
-        // Each band's name and number, centred on its visible height and
-        // squashed with it like the band, gone as it opens (the open slide's
+        const { y, height, s, fit } = projectFrame(flatFrame, offset, taper);
+        const shown = height > HIDDEN_BELOW_PX && fit > 0;
+        // Each band's name and number, centred on its band, never squashed:
+        // it fades as the band thins, and as it opens (the open slide's
         // title is in the info block).
         const labelEl = labelRefs.current.get(absIndex);
         if (labelEl) {
-          const labelTransform = `translateY(${y + height / 2 - band / 2}px) scaleY(${(Math.max(height, 0) / band).toFixed(4)})`;
+          const labelTransform = `translateY(${y + height / 2 - band / 2}px)`;
           if (labelEl.style.transform !== labelTransform) labelEl.style.transform = labelTransform;
-          const labelOpacity = (shown ? clamp(1 - 3 * open, 0, 1) : 0).toFixed(3);
+          const labelOpacity = (shown ? fit * labelFade(s) * clamp(1 - 3 * open, 0, 1) : 0).toFixed(3);
           if (labelEl.style.opacity !== labelOpacity) labelEl.style.opacity = labelOpacity;
         }
         let written = writtenRef.current.get(absIndex);
@@ -709,6 +738,7 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
         if (frameEl) {
           writeIfChanged(frameEl, "transform", frameTransformFor(vw / 2, y, width, visW, height, openH), written);
           writeIfChanged(frameEl, "visibility", shown ? "visible" : "hidden", written);
+          writeIfChanged(frameEl, "opacity", fit < 1 ? fit.toFixed(3) : "", written);
         }
         const counterEl = counterRefs.current.get(absIndex);
         if (counterEl) {
@@ -719,7 +749,7 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
         const imageEl = imageRefs.current.get(absIndex);
         if (imageEl) {
           const targetHeight = absIndex === activeIdxRef.current ? openH : band;
-          // The drift follows the flat frame: the wheel's squash is a view.
+          // The drift follows the flat frame: the taper is a view.
           const folding =
             Math.abs(absIndex - activeIdxRef.current) <= 1 && Math.abs(flatFrame.height - targetHeight) > OPEN_EPSILON_PX;
           if (folding || !driftRef.current.has(absIndex)) {
@@ -820,10 +850,10 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
           encajando: snapIdxRef.current !== null,
           apertura: Object.fromEntries(opennessRef.current),
           zona: zone ? { top: zone.top, bottom: zone.top + zoneH, height: zoneH } : null,
-          // Spec 028: the wheel, in px within the zone.
-          rueda: (() => {
-            const w = wheelFor(zoneH, u);
-            return { centro: w.centre, plana: w.flat, radio: w.radius };
+          // Spec 028, amendment 1: the taper, in px within the zone.
+          estrechamiento: (() => {
+            const t = taperFor(zoneH, u);
+            return { centro: t.centre, inicio: t.start, paso: t.step, ratio: TAPER_R, limites: [t.top, t.bottom] };
           })(),
         };
       },
@@ -834,7 +864,7 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
   }, [albums]);
 
   const { u, vw, zoneTop, zoneH } = geo;
-  const activeInit = projectFrame(initialFrame.get(activeIdx)!, 0, initialWheel);
+  const activeInit = projectFrame(initialFrame.get(activeIdx)!, 0, initialTaper);
   const bandLeft = (vw - bandWidthFor(albums, u, vw)) / 2;
   const slideIndices = Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
 
@@ -882,7 +912,7 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
             {slideIndices.map((absIndex) => {
               const album = albums[mod(absIndex, albums.length)];
               const flatInit = initialFrame.get(absIndex)!;
-              const init = projectFrame(flatInit, 0, initialWheel);
+              const init = projectFrame(flatInit, 0, initialTaper);
               return (
                 <Lamina
                   key={absIndex}
@@ -896,10 +926,11 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
                   initial={{
                     height: init.height,
                     y: init.y,
+                    fit: init.fit,
                     open: flatInit.open,
                     dir: directionSnapshot,
                     drift: driftPxFor(absIndex, activeIdx, flatInit.height, u),
-                    onScreen: init.height > HIDDEN_BELOW_PX && init.y + init.height > 0 && init.y < zoneH,
+                    onScreen: init.height > HIDDEN_BELOW_PX && init.fit > 0 && init.y + init.height > 0 && init.y < zoneH,
                   }}
                   frameRefs={frameRefs}
                   counterRefs={counterRefs}
@@ -914,7 +945,7 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
             {slideIndices.map((absIndex) => {
               const album = albums[mod(absIndex, albums.length)];
               const flatInit = initialFrame.get(absIndex)!;
-              const init = projectFrame(flatInit, 0, initialWheel);
+              const init = projectFrame(flatInit, 0, initialTaper);
               return (
                 <div
                   key={`nombre-${absIndex}`}
@@ -929,8 +960,11 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
                     height: BAND_U * u,
                     paddingLeft: bandLeft + LABEL_LEFT_U * u,
                     gap: LABEL_GAP_U * u,
-                    transform: `translateY(${init.y + init.height / 2 - (BAND_U * u) / 2}px) scaleY(${(Math.max(init.height, 0) / (BAND_U * u)).toFixed(4)})`,
-                    opacity: init.height > HIDDEN_BELOW_PX ? clamp(1 - 3 * flatInit.open, 0, 1) : 0,
+                    transform: `translateY(${init.y + init.height / 2 - (BAND_U * u) / 2}px)`,
+                    opacity:
+                      init.height > HIDDEN_BELOW_PX && init.fit > 0
+                        ? init.fit * labelFade(init.s) * clamp(1 - 3 * flatInit.open, 0, 1)
+                        : 0,
                   }}
                 >
                   <span className="text-[12px] font-medium uppercase tracking-[0.18em] text-white">{album.title}</span>
