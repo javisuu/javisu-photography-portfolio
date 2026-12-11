@@ -39,7 +39,8 @@
   - **Medido** (`next dev`, `2026-12-10_028-t3-*.txt`):
     - `iphone`, `iphone-max`, `ipad-mini` e `ipad`: **21 de 21** cada uno. En CA7, el mayor cambio de alto entre frames va de 0,6 a 1,6 px (tope de 7 a 15). CA11 (`next dev`): 0 frames > 50 ms.
     - **Sin T2** (la tira y el menu de `5d085c5`, en el `iphone`): 13 de 21. Fallan CA3, CA4 (las dos), CA5, CA6 y CA7. CA8 tambien falla, porque la medida ya usa el paso nuevo de 48u.
-- [ ] **T4** · Javi ve las capturas y la rueda en el movil (preview) y ajusta `R` o el ancho si hace falta
+- [x] **T4** · Javi ve las capturas y la rueda en el movil (preview) y ajusta `R` o el ancho si hace falta
+    - 2026-12-11: Javi pide quitar la rueda (enmienda 1 de `spec.md`, `a5cd238`): estrechamiento plano, `r = 0,7`. En el preview: «me gusta». El iPad mini (sin bandas a 28u) queda pendiente de su decision.
 
 ## Cierre
 
