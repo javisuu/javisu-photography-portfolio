@@ -109,4 +109,7 @@ Sustituye la proyeccion de cilindro de T2 (`src/motion/TiraAlbumesMovil.tsx`, `t
 - Ninguna banda cruza los limites (60 px bajo el borde superior, por el `+`, y 60 px sobre el inferior): se funde en sus ultimos 12 px antes de tocarlos y se oculta.
 - CA3 a CA7 se miden con esa formula (`scripts/lib/carruselMovil.mjs`, sonda `__tira.estado.estrechamiento`).
 
-Medido (dev, 2026-12-11): iphone, iphone-max e ipad 21/21; en los deslizamientos ninguna banda cambia mas de 0,7 px de alto entre frames y ningun frame pasa de 50 ms. **iPad mini: 19/21**: a 28u (55 px) la primera banda no cabe entre la abierta y el `+`, asi que no se ve ninguna banda. Pendiente de decision de Javi.
+Medido (dev, 2026-12-11): iphone, iphone-max e ipad 21/21; en los deslizamientos ninguna banda cambia mas de 0,7 px de alto entre frames y ningun frame pasa de 50 ms. **iPad mini: 19/21**: a 28u (55 px) la primera banda no cabe entre la abierta y el `+`, asi que no se ve ninguna banda. Javi (2026-12-12) elige la opcion 2, la abierta mas pequena:
+
+- La abierta mide `min(292,5u, lo justo para que la primera banda de 28u quepa entera a cada lado dentro de los limites)` (`openUFor`); en el iPhone y el iPhone Max no cambia nada. En el iPad mini (1024 px) queda en 276,6u (544 px), centrada y con margen a los lados. El diagnostico calcula ese alto por su cuenta, no lo lee de la sonda.
+- Medido (dev, 2026-12-12): iphone 21/21, iphone-max 21/21; ipad-mini 20/21 e ipad 20/21, con el fallo en CA9 en reduced motion (fundido de 250 a 333 ms, frente a 170–230). **No es de este cambio**: con el codigo anterior el ipad-mini da los mismos 333 ms. El equipo iba lento (un frame de 597 s en otra pasada), asi que CA9 se repite en el diagnostico de cierre.

@@ -32,6 +32,16 @@ const RECORTE_SAFARI = 80;
 const TOL = 1, TOL_IMG = 0.5, TOL_FS = 0.5;
 const r1 = (x) => (x == null || Number.isNaN(x) ? "—" : Math.round(x * 10) / 10);
 const cerca = (a, b, t = TOL) => a != null && b != null && Math.abs(a - b) <= t;
+// La abierta mide ABIERTA salvo que la pantalla no de para una banda entera
+// de 28u a cada lado dentro de los limites (60 px bajo el borde, por el +,
+// y 12 px de fundido): entonces, lo justo para que quepa (iPad mini,
+// respuesta de Javi 2026-12-12). Calculado aqui, no leido de la sonda.
+const LIMITE = 60, FUNDIDO_LIMITE = 12;
+const abiertaU = (m) => {
+  const u = m.estado?.u ?? 1;
+  const zh = m.recorte ? m.recorte.b - m.recorte.t : m.vvh;
+  return Math.min(ABIERTA, Math.max(BANDA, 2 * ((zh / 2 - LIMITE - FUNDIDO_LIMITE) / u - HUECO - BANDA) - INFO));
+};
 
 async function abrir(browser, CTX, BASE, extra = {}) {
   const ctx = await browser.newContext({ ...CTX, ...extra });
@@ -98,11 +108,12 @@ function ca5(m, u) {
   if (!ab) return [`sin lamina abierta`];
   // La abierta mas su bloque, centradas en la tira (la pantalla).
   const zona = m.recorte ? (m.recorte.t + m.recorte.b) / 2 : null;
-  const ancho = (l) => ABIERTA * u * l.ratio;
+  const A = abiertaU(m);
+  const ancho = (l) => A * u * l.ratio;
   const c = ab.caja;
-  if (!cerca(c.h, ABIERTA * u)) errores.push(`${ab.slug} abierta alto ${r1(c.h)} (${r1(ABIERTA * u)})`);
+  if (!cerca(c.h, A * u)) errores.push(`${ab.slug} abierta alto ${r1(c.h)} (${r1(A * u)})`);
   if (!cerca(c.w, ancho(ab))) errores.push(`${ab.slug} abierta ancho ${r1(c.w)} (${r1(ancho(ab))})`);
-  const centro = c.t + ((ABIERTA + INFO) * u) / 2;
+  const centro = c.t + ((A + INFO) * u) / 2;
   if (!cerca(centro, zona)) errores.push(`${ab.slug} centro y de abierta + bloque ${r1(centro)} (pantalla ${r1(zona)})`);
   const desvio = Math.abs(ab.img.w / ab.img.h - ab.ratio) / ab.ratio;
   if (desvio >= 0.01 || !cerca(ab.img.w, c.w, TOL_IMG) || !cerca(ab.img.h, c.h, TOL_IMG)) errores.push(`${ab.slug} abierta recortada (img ${r1(ab.img.w)}x${r1(ab.img.h)}, desvio ${r1(desvio * 100)} %)`);
@@ -141,7 +152,7 @@ function ca5(m, u) {
     if (!cerca((lc.l + lc.r) / 2, m.vw / 2)) errores.push(`${l.slug} no centrada a lo ancho (${r1(lc.l)}..${r1(lc.r)})`);
     if (!cerca(lc.w, w)) errores.push(`${l.slug} ancho ${r1(lc.w)} (${r1(w)})`);
     if ((!l.abierta || l.ratio > 1) && !cerca(lc.l, (m.vw - w) / 2)) errores.push(`${l.slug} margen ${r1(lc.l)} (${r1((m.vw - w) / 2)})`);
-    if (!cerca(l.img.h, ABIERTA * u * s, TOL_IMG) || !cerca(l.img.w, ancho(l) * s, TOL_IMG)) errores.push(`${l.slug} img ${r1(l.img.w)}x${r1(l.img.h)} (${r1(ancho(l) * s)}x${r1(ABIERTA * u * s)})`);
+    if (!cerca(l.img.h, A * u * s, TOL_IMG) || !cerca(l.img.w, ancho(l) * s, TOL_IMG)) errores.push(`${l.slug} img ${r1(l.img.w)}x${r1(l.img.h)} (${r1(ancho(l) * s)}x${r1(A * u * s)})`);
     if (l.abierta) continue;
     if (!l.panel || l.panel.color !== "rgb(17, 17, 17)" || !cerca(l.panel.opacidad, 0.9, 0.01) || !l.panel.grano) errores.push(`${l.slug} velo ${JSON.stringify(l.panel)}`);
   }
@@ -457,7 +468,7 @@ async function gestos({ browser, BASE, CTX, log, addInv }) {
     const t0 = await p.evaluate(() => { const t = performance.now(); window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown" })); return t; });
     await p.waitForTimeout(ESPERA_REPOSO);
     const reg = await parar(p);
-    const alto = ABIERTA * u;
+    const alto = abiertaU(m0) * u;
     let ultimo = -1;
     // La tolerancia en u, como todo en la tira: el muelle es el mismo, y
     // 0,5 px fijos le piden mas tiempo cuanto mayor es la pantalla.
@@ -476,7 +487,7 @@ async function gestos({ browser, BASE, CTX, log, addInv }) {
   // de la banda (el ancho de las apaisadas) a su ancho natural, sin saltos.
   {
     const ratios = new Map(m0.laminas.map((l) => [l.slug, l.ratio]));
-    const anchoBanda = Math.min(Math.max(...[...ratios.values()].map((r) => ABIERTA * u * r)), m0.vw - 2 * LADO * u);
+    const anchoBanda = Math.min(Math.max(...[...ratios.values()].map((r) => abiertaU(m0) * u * r)), m0.vw - 2 * LADO * u);
     const siguiente = () => p.evaluate(() => {
       const a = window.__tira.estado.activo;
       return document.querySelector(`[data-tira-indice="${a + 1}"]`)?.getAttribute("data-tira-lamina") ?? null;
@@ -486,7 +497,7 @@ async function gestos({ browser, BASE, CTX, log, addInv }) {
       await p.waitForTimeout(ESPERA_CAMBIO);
     }
     const slug = await siguiente();
-    const anchoAbierta = ABIERTA * u * (ratios.get(slug) ?? 0);
+    const anchoAbierta = abiertaU(m0) * u * (ratios.get(slug) ?? 0);
     await grabar(p);
     const t0 = await p.evaluate(() => { const t = performance.now(); window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown" })); return t; });
     await p.waitForTimeout(ESPERA_REPOSO);
@@ -555,7 +566,7 @@ async function gestos({ browser, BASE, CTX, log, addInv }) {
     const reg = await parar(r.p);
     const e1 = await estado(r.p);
     await r.ctx.close();
-    const alto = ABIERTA * u;
+    const alto = abiertaU(m0) * u;
     const fundido = (k) => {
       const i = reg.findIndex((x) => x.t >= t0 && x[k] != null && x[k] < 0.999);
       if (i < 0) return null;

@@ -131,8 +131,16 @@ function firstGeo(): Geo {
   return { u: unitFor(), vw: window.innerWidth, zoneTop: 0, zoneH: window.innerHeight };
 }
 
-function naturalWidth(cover: Pick<Photo, "width" | "height">, u: number) {
-  return OPEN_U * u * (cover.width / cover.height);
+// The open slide's height, in u: OPEN_U, unless the screen is too short for
+// the first band on each side to fit whole within the limits (iPad mini,
+// Javi's answer 2026-12-12: «2», the open photo smaller); then just short
+// enough that it does.
+function openUFor(zoneH: number, u: number) {
+  const fits = 2 * ((zoneH / 2 - CLEAR_PX - FIT_FADE_PX) / u - GAP_U - BAND_U) - INFO_U;
+  return clamp(fits, BAND_U, OPEN_U);
+}
+function naturalWidth(cover: Pick<Photo, "width" | "height">, u: number, openU: number) {
+  return openU * u * (cover.width / cover.height);
 }
 
 // The taper, in px: the strip's middle, where it starts (the first band's
@@ -140,7 +148,7 @@ function naturalWidth(cover: Pick<Photo, "width" | "height">, u: number) {
 // the limits a band must stay within.
 type Taper = { centre: number; start: number; step: number; ln: number; top: number; bottom: number };
 function taperFor(zoneH: number, u: number): Taper {
-  const start = ((OPEN_U + INFO_U) / 2 + GAP_U + BAND_U / 2) * u;
+  const start = ((openUFor(zoneH, u) + INFO_U) / 2 + GAP_U + BAND_U / 2) * u;
   return { centre: zoneH / 2, start, step: STEP_U * u, ln: -Math.log(TAPER_R), top: CLEAR_PX, bottom: zoneH - CLEAR_PX };
 }
 // How much a band keeps at a distance a from the middle (1 up to the start),
@@ -202,7 +210,8 @@ function computeFrame(
 ): Map<number, SlideFrame> {
   const band = BAND_U * u;
   const step = STEP_U * u;
-  const extraOf = (absIndex: number) => ((OPEN_U + INFO_U) * u - band) * (openness.get(absIndex) ?? 0);
+  const openU = openUFor(zoneH, u);
+  const extraOf = (absIndex: number) => ((openU + INFO_U) * u - band) * (openness.get(absIndex) ?? 0);
   let extraAbove = 0;
   let extraBelow = 0;
   for (const [absIndex] of openness) {
@@ -219,18 +228,18 @@ function computeFrame(
     extraBelow -= extras[k];
     const centre = zoneH / 2 + (lo + k - activeIdx) * step + (extraAbove - extraBelow) / 2;
     const open = openness.get(lo + k) ?? 0;
-    const height = band + (OPEN_U * u - band) * open;
+    const height = band + (openU * u - band) * open;
     result.set(lo + k, { height, y: centre - (band + extras[k]) / 2, open });
     extraAbove += extras[k];
   }
   return result;
 }
 
-function driftPxFor(absIndex: number, activeIdx: number, frameHeight: number, u: number) {
+function driftPxFor(absIndex: number, activeIdx: number, frameHeight: number, u: number, openU: number) {
   const distance = clamp(absIndex - activeIdx, -DRIFT_MAX_DISTANCE, DRIFT_MAX_DISTANCE);
   const target = DRIFT_TARGET_PX_AT_MAX_DISTANCE * ((STEP_U * u) / DESKTOP_STEP);
   const raw = (distance / DRIFT_MAX_DISTANCE) * target;
-  const maxSafe = Math.max(0, (OPEN_U * u - frameHeight) / 2);
+  const maxSafe = Math.max(0, (openU * u - frameHeight) / 2);
   return clamp(raw, -maxSafe, maxSafe);
 }
 
@@ -248,8 +257,8 @@ function driftPxFor(absIndex: number, activeIdx: number, frameHeight: number, u:
 // scale s = visible width / laid-out width); the counter-scale undoes only
 // the frame's vertical squash, keeping s. Landscape covers have s = 1, so
 // for them nothing changes.
-function bandWidthFor(albums: AlbumWithCover[], u: number, vw: number) {
-  const widest = Math.max(...albums.map((a) => naturalWidth(a.cover, u)));
+function bandWidthFor(albums: AlbumWithCover[], u: number, vw: number, openU: number) {
+  const widest = Math.max(...albums.map((a) => naturalWidth(a.cover, u, openU)));
   // 16u from each edge (spec 028): a landscape cover widens to 390u open.
   return Math.min(widest, vw - 2 * SIDE_U * u);
 }
@@ -293,6 +302,7 @@ type SlideProps = {
   isActive: boolean;
   priority: boolean;
   u: number;
+  openU: number;
   vw: number;
   bandW: number;
   // First-paint geometry only; from then on the physics loop owns it.
@@ -312,6 +322,7 @@ function sameSlide(a: SlideProps, b: SlideProps) {
     a.isActive === b.isActive &&
     a.priority === b.priority &&
     a.u === b.u &&
+    a.openU === b.openU &&
     a.vw === b.vw &&
     a.bandW === b.bandW
   );
@@ -323,6 +334,7 @@ const Lamina = memo(function Lamina({
   isActive,
   priority,
   u,
+  openU,
   vw,
   bandW,
   initial: initialProp,
@@ -333,8 +345,8 @@ const Lamina = memo(function Lamina({
   writtenRef,
 }: SlideProps) {
   const [initial] = useState(initialProp);
-  const openH = OPEN_U * u;
-  const width = naturalWidth(album.cover, u);
+  const openH = openU * u;
+  const width = naturalWidth(album.cover, u, openU);
   const visW = visibleWidthFor(width, bandW, initial.open);
   return (
     <div
@@ -522,7 +534,8 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
       const { u, vw, zoneH } = geoRef.current;
       const step = STEP_U * u;
       const band = BAND_U * u;
-      const openH = OPEN_U * u;
+      const openU = openUFor(zoneH, u);
+      const openH = openU * u;
       const k = step / DESKTOP_STEP;
       const openSpeed = OPEN_SPEED * k;
       const slowSpeed = SLOW_SPEED * k;
@@ -699,7 +712,7 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
       const travelDir = travelDirRef.current;
       const offset = offsetPxRef.current;
       const taper = taperFor(zoneH, u);
-      const bandW = bandWidthFor(albums, u, vw);
+      const bandW = bandWidthFor(albums, u, vw, openU);
       const frame = computeFrame(activeIdxRef.current, opennessRef.current, frameLo, frameHi, zoneH, u);
       // The info block hangs under the active slide's photo as seen, and
       // fades with how open it is; slides paint over it while it is short
@@ -732,7 +745,7 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
           written = {};
           writtenRef.current.set(absIndex, written);
         }
-        const width = naturalWidth(albums[mod(absIndex, albums.length)].cover, u);
+        const width = naturalWidth(albums[mod(absIndex, albums.length)].cover, u, openU);
         const frameEl = frameRefs.current.get(absIndex);
         const visW = visibleWidthFor(width, bandW, open);
         if (frameEl) {
@@ -753,7 +766,7 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
           const folding =
             Math.abs(absIndex - activeIdxRef.current) <= 1 && Math.abs(flatFrame.height - targetHeight) > OPEN_EPSILON_PX;
           if (folding || !driftRef.current.has(absIndex)) {
-            driftRef.current.set(absIndex, driftPxFor(absIndex, activeIdxRef.current, flatFrame.height, u));
+            driftRef.current.set(absIndex, driftPxFor(absIndex, activeIdxRef.current, flatFrame.height, u, openU));
           }
           writeIfChanged(imageEl, "transform", driftTransformFor(driftRef.current.get(absIndex)!), written, "drift");
         }
@@ -853,7 +866,7 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
           // Spec 028, amendment 1: the taper, in px within the zone.
           estrechamiento: (() => {
             const t = taperFor(zoneH, u);
-            return { centro: t.centre, inicio: t.start, paso: t.step, ratio: TAPER_R, limites: [t.top, t.bottom] };
+            return { centro: t.centre, inicio: t.start, paso: t.step, ratio: TAPER_R, limites: [t.top, t.bottom], abierta: openUFor(zoneH, u) };
           })(),
         };
       },
@@ -864,8 +877,9 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
   }, [albums]);
 
   const { u, vw, zoneTop, zoneH } = geo;
+  const openU = openUFor(zoneH, u);
   const activeInit = projectFrame(initialFrame.get(activeIdx)!, 0, initialTaper);
-  const bandLeft = (vw - bandWidthFor(albums, u, vw)) / 2;
+  const bandLeft = (vw - bandWidthFor(albums, u, vw, openU)) / 2;
   const slideIndices = Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
 
   return (
@@ -921,7 +935,8 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
                   isActive={absIndex === activeIdx}
                   priority={absIndex === initialActiveIndex}
                   u={u}
-                  bandW={bandWidthFor(albums, u, vw)}
+                  openU={openU}
+                  bandW={bandWidthFor(albums, u, vw, openU)}
                   vw={vw}
                   initial={{
                     height: init.height,
@@ -929,7 +944,7 @@ export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] 
                     fit: init.fit,
                     open: flatInit.open,
                     dir: directionSnapshot,
-                    drift: driftPxFor(absIndex, activeIdx, flatInit.height, u),
+                    drift: driftPxFor(absIndex, activeIdx, flatInit.height, u, openU),
                     onScreen: init.height > HIDDEN_BELOW_PX && init.fit > 0 && init.y + init.height > 0 && init.y < zoneH,
                   }}
                   frameRefs={frameRefs}
