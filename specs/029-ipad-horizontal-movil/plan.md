@@ -1,6 +1,6 @@
 # Plan 029 · El iPad en horizontal con el diseño movil
 
-- **Spec:** `spec.md` (aprobada el 2026-12-14)
+- **Spec:** `spec.md` (aprobada el 2026-12-14; plan aprobado por Javi el mismo dia)
 
 ## Enfoque
 

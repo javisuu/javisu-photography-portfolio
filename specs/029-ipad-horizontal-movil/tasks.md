@@ -1,6 +1,6 @@
 # Tareas 029 · El iPad en horizontal con el diseño movil
 
-- **Plan:** `plan.md` (pendiente de aprobar por Javi)
+- **Plan:** `plan.md` (aprobado por Javi el 2026-12-14: «si»)
 
 Pasos atomicos, en orden. Cada uno deja el sitio en un estado que carga sin errores y tiene su comprobacion.
 
