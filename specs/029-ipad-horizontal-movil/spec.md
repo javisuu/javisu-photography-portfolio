@@ -1,6 +1,6 @@
 # Spec 029 · El iPad en horizontal con el diseño movil
 
-- **Estado:** Borrador
+- **Estado:** Aprobada (Javi, 2026-12-14: «Está bien que se adapte el diseño del movil al ipad», con las preguntas 1 a 7 respondidas; ver «Decisiones de Javi»)
 - **Fecha:** 2026-12-14
 - **Requiere decision de Javi:** Si (motivo: GLSurface, porque el landing y el album dejarian de montarlo en un iPad en horizontal; scroll infinito, porque el landing pasaria del bucle de Lenis al infinito movil de la spec 025; y choca con el spec, ver abajo)
 
@@ -17,17 +17,18 @@ Hoy un iPad en horizontal recibe el escritorio, a proposito:
 
 ## Objetivo
 
-Un iPad (cualquier tablet tactil, sin raton) recibe el diseño movil tambien en horizontal: sin `GLSurface` ni Lenis, landing infinito de la spec 025, album y atlas moviles. **El carrusel no**: en horizontal se queda el carrusel horizontal de escritorio (Javi, 2026-12-14: «el carrusel si me gustaría que fuese el horizontal»), ajustado al alto visible: sin scroll vertical de pagina, con el nombre del album abierto a la vista al llegar, y que deslizar con el dedo cambie de album. El escritorio, incluida una ventana estrecha sin pantalla tactil, no cambia ni un pixel.
+Una tablet tactil en horizontal (hasta 1366 px de ancho) recibe el diseño del telefono en horizontal: sin `GLSurface` ni Lenis, landing infinito de la spec 025 con la composicion de horizontal, album movil, atlas con la hoja a la derecha y el `+`. **El carrusel no**: en horizontal es el carrusel horizontal de escritorio (Javi, 2026-12-14: «el carrusel si me gustaría que fuese el horizontal»), escalado a la proporcion del iPad para que la pagina quepa en el alto visible (hoy «supera ligeramente el alto de mi ipad horizontal»): sin scroll vertical, el nombre del album abierto a la vista al llegar, y deslizar con el dedo cambia de album. En vertical, la tira de movil; al girar el iPad, `/albums` cambia de un carrusel al otro con el mismo album abierto. El escritorio, incluida una ventana estrecha sin pantalla tactil, no cambia ni un pixel.
 
 ## Fuera de alcance
 
 - El escritorio en cualquier tamaño, y un portatil con pantalla tactil cuyo puntero principal sea fino (raton o trackpad): `pointer: coarse` no le aplica.
 - Los telefonos (vertical y horizontal) y la tablet en vertical: su diseño no cambia.
 - La transicion carrusel→album en movil (spec 024, T3 y T4) y el telefono en horizontal del carrusel (024, T5).
-- B16 (precargas 404 al cambiar de idioma) y M8 (deslizar en el carrusel de escritorio en un iPad de 834 px): este ultimo desaparece en el iPad si la tira lo sustituye, pero el carrusel de escritorio no se toca.
-- Un diseño nuevo: se reutilizan los moviles existentes, con la unidad que decida Javi (pregunta 2).
+- B16 (precargas 404 al cambiar de idioma).
+- Un diseño nuevo: se reutilizan el del telefono en horizontal y el carrusel de escritorio.
 - **El landing de escritorio parecido al movil** (mas fotos, mas pequeñas, conservando `GLSurface` y todo lo demas; Javi, 2026-12-14): va en su propia spec y rama, despues de esta.
 - La tira vertical de `/albums` en el iPad en horizontal: descartada por Javi (2026-12-14). En vertical el iPad sigue con la tira.
+- Girar el iPad en el landing o en un album no cambia de camino (las dos orientaciones son movil); solo cambia el CSS, en vivo, como hoy.
 
 ## Zonas afectadas
 
@@ -53,22 +54,26 @@ Perfiles: `--dispositivo ipad-mini --horizontal` (1024x768) e `ipad --horizontal
 |---|---|---|
 | CA1 | `node scripts/diagnostico.mjs --capturas-comparar <base de T0>` (escritorio 1440x900) | Las capturas a 0 px frente a la base de T0, `currentSrc` igual, consola 0; las invariantes, las mismas que en T0 |
 | CA2 | `node scripts/medir-carrusel.mjs --geometria … --comparar <base de T0>` | 0 px en las cinco posiciones del carrusel de escritorio |
-| CA3 | En los dos perfiles de iPad en horizontal, `matchMedia(MOVIL_QUERY).matches` y `esMovilAlCargar()` | `true`; y en un contexto de escritorio con `hasTouch: false` a 1024x768 y 1194x834, `false` |
+| CA3 | En los dos perfiles de iPad en horizontal, `matchMedia(MOVIL_QUERY).matches`, `matchMedia(MOVIL_H_QUERY).matches` y `esMovilAlCargar()` | `true`; con `pointer: coarse` en horizontal a 1367 px de ancho, `false`; y en un contexto de escritorio sin tactil a 1024x768, 1194x834 y 1366x768, `false` |
 | CA4 | Diagnostico en los dos perfiles, seccion `landing-movil` | Verde; ningun `<canvas>` de `GLSurface` en `/` ni en `/album/america`; sin Lenis (`html.lenis` ausente) |
 | CA5 | `landing-movil`, 40 arrastres de 450 px | `scrollY` sigue creciendo (al menos 3 vueltas), nunca mas de 3 × 31 fotos en el DOM, 0 frames > 50 ms a CPU x1 |
 | CA6 | Seccion `album-movil` y «fotos enteras» en los cuatro albumes | Verde; toda foto entera, sin deformar (< 1 %) y con alto ≤ el del viewport |
-| CA7 | `/albums` en los dos perfiles | Monta el carrusel horizontal (no `window.__tira`); `scrollHeight === clientHeight` y `scrollWidth === clientWidth`; el titulo del album abierto y su bloque de info dentro de `visualViewport.height`, tambien con el alto reducido en 70 px (las barras de Safari, que la emulacion no tiene) |
+| CA7 | `/albums` en los dos perfiles | Monta el carrusel horizontal (no `window.__tira`); `scrollHeight === clientHeight` y `scrollWidth === clientWidth`; el titulo del album abierto y su bloque de info dentro del viewport, tambien con el alto reducido en 70 px (las barras de Safari, que la emulacion no tiene); las proporciones de la composicion (diapositiva, laminas, info) iguales a las de escritorio a ± 1 %; el `+` arriba a la derecha y sin la cabecera de escritorio |
+| CA7b | Girar: abrir `/albums` en vertical, avanzar dos albumes y girar a horizontal; despues volver a vertical | Tras cada giro monta el carrusel de esa orientacion con el mismo album abierto, sin errores de consola ni scroll de pagina |
 | CA8 | Gestos del diagnostico en `/albums`, los dos perfiles | «deslizar cambia de album» ok (hoy falla en `ipad --horizontal`, M8 de `docs/ESTADO.md`); 0 frames > 50 ms en el deslizamiento a CPU x1 |
-| CA9 | Secciones `navegacion` y `atlas-movil` en los dos perfiles | Verdes: el `+` y el panel; el atlas a `100dvh` sin scroll de pagina, con la hoja que decida Javi (pregunta 4) |
+| CA9 | Secciones `navegacion` y `atlas-movil` en los dos perfiles | Verdes: el `+` y el panel; el atlas a `100dvh` sin scroll de pagina, con la hoja a la derecha (`useModoAtlas` = `"hoja-h"`) |
 | CA10 | Diagnostico en `iphone`, `iphone-max`, `ipad-mini`, `ipad` (vertical) e `iphone --horizontal` | Las mismas invariantes que en T0, sin fallos nuevos |
 | CA11 | Javi en su iPad mini en horizontal, sobre la preview | Al llegar a `/albums` se ve el nombre del album sin hacer scroll y la pagina no se mueve en vertical; el landing no se acaba; «va fluido» |
 
+## Decisiones de Javi (2026-12-14)
+
+1. **Que cuenta como tablet:** «hay ordenadores que pueden llegar a 1366? sino 1194». Hay portatiles de 1366x768, pero llevan raton o trackpad (`pointer: fine`) y la consulta exige `pointer: coarse`, asi que no entran. Se toma 1366 (el iPad Pro de 12,9"). Si Javi prefiere 1194, es un numero en la consulta.
+2. **Carrusel por orientacion:** «si está de pie el carrusel tiene que ser el de movil, pero si está tumbado el de desktop».
+3. **Landing:** «prueba la del telefono horizontal». Se aplica tambien al album y al atlas (el diseño del telefono en horizontal, `movil-h:`), y Javi lo juzga en la preview (CA11).
+4. **Atlas:** «derecha», la hoja de la spec 027 en el telefono en horizontal.
+5. **Girar:** sale de la 2: el carrusel cambia con la orientacion, en vivo y con el mismo album abierto (CA7b); el resto no cambia de camino.
+6. **Carrusel en el iPad:** «ajustable a la proporcion del ipad, ahora la página supera ligeramente el alto de mi ipad horizontal»; y «Sí el + en el ipad».
+
 ## Preguntas abiertas
 
-1. **Que cuenta como tablet.** Propuesta: toda pantalla con `pointer: coarse` en horizontal hasta 1366 px de ancho (el iPad Pro de 12,9"), ademas de lo que ya entra. ¿O solo hasta 1194 px (iPad Pro 11, iPad Air), dejando el de 12,9" en escritorio?
-2. **La unidad en horizontal.** Los diseños moviles de vertical miden en `--u` = `100vw/390`: en un iPad en horizontal (1024 a 1194 px de ancho, 768 a 834 de alto) las fotos saldrian enormes y no cabrian en el alto. Opciones: (a) la unidad del vertical calculada sobre el lado corto, como si el iPad estuviera de pie, con el contenido centrado; (b) el diseño del telefono en horizontal (`movil-h:`, unidad de 1 px), escalado al alto del iPad. Recomiendo (a) para la tira y el album, que asi son identicos a como ya los ves en vertical. ¿Tienes un frame para esto en `docs/referencias/movil/`?
-3. **El landing en horizontal.** El generador movil tiene dos juegos de posiciones: el vertical («A») y el del telefono en horizontal (`--xh/--yh/--wh`, `src/motion/landingLayoutMovil.ts`). ¿Cual usa el iPad en horizontal?
-4. **El atlas.** La spec 027 dejo a proposito el visor lateral del escritorio para el iPad en horizontal. ¿Pasa a la hoja a la derecha (la del telefono en horizontal) o se queda el visor lateral?
-5. **Girar el iPad.** Hoy el camino movil (sin GL ni Lenis) se decide una vez al cargar (`src/lib/movil.ts:1-6`); con esta spec el iPad es movil en las dos orientaciones, asi que girarlo ya no cambia de camino. Lo que si cambia en vivo es el CSS (vertical ↔ horizontal). Confirmar que no hace falta nada mas.
-6. **El bloque de info del carrusel en un iPad real.** El fallo de alto solo se ve en Safari con sus barras; la emulacion da el alto entero. CA7 lo simula quitando 70 px, pero la prueba de verdad es CA11.
-7. **El carrusel horizontal en el iPad:** ¿igual que en escritorio (diapositivas de 500 px de alto) y solo encajado en el alto visible, o mas pequeño si no cabe? Y la navegacion de `/albums`: con el resto del iPad en movil, ¿el `+` arriba a la derecha (como en las demas rutas) o la cabecera de escritorio? Propuesta: el `+`, para que sea igual en todo el iPad.
+- Ninguna que bloquee. El diseño del telefono en horizontal se hizo para 390 px de alto: en el iPad (768 a 834) se mide en T0 si sus fotos y textos quedan pequeños, y se le enseña a Javi antes de ajustar nada.
