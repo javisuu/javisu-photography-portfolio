@@ -4,9 +4,12 @@
 
 Pasos atomicos, en orden. Cada uno deja el sitio en un estado que carga sin errores y tiene su comprobacion.
 
-- [ ] **T0** · Linea base
+- [x] **T0** · Linea base
   - Fichero(s): ninguno del sitio. Salidas en el scratchpad.
   - Comprobacion: escritorio con `--capturas-guardar 029-capturas-base`; `medir-carrusel.mjs --geometria 029-geometria-base.json`; los perfiles `iphone`, `iphone-max`, `ipad-mini`, `ipad`, `iphone --horizontal`, `ipad-mini --horizontal` e `ipad --horizontal` contra `next start`. Medir por que falla «deslizar cambia de album» en `ipad --horizontal` (M8) y cuanto supera la pagina de `/albums` el alto con 70 px menos.
+  - Resultado (2026-12-14, `2026-12-14_029-t0-*.txt`): tsc, lint y build ok; 0 errores de consola en todos. Escritorio 627/629: los dos fallos son CA11 «duracion del fundido» en reduced motion (443 y 445 ms), que ya fallaba igual en la linea base de 028 (`2026-12-10_028-t0-escritorio.txt:701`, 450 ms) y en `evidencia/2026-11-17_020-b15-escritorio.txt:619`: preexistente, no de 029. Geometria guardada (`029-geometria-base.json`, 7/9 diapositivas). iphone 304/304, iphone-max 304/304, ipad-mini 305/305, ipad 305/305, iphone-h 294/294, ipad-mini-h 172/172, ipad-h 170/172.
+  - M8, por que falla (sonda con eventos de puntero y el contador en cada frame): **el gesto funciona**. Los 13 `pointermove` llegan y el carrusel gira, pero el deslizamiento del diagnostico (80 % → 20 % del ancho en 192 ms) es un lanzamiento tan rapido que pasa 30-40 albumes y, con 4 albumes circulares, a veces para otra vez en el 01 (iPad 11: `01>02>03>04>…>01`; en el iPad mini paro en el 03 y paso por suerte). Es un fallo de la medicion, no del carrusel: T5 leera un indice absoluto o hara un deslizamiento lento. `touchAction: pan-y` no es la causa.
+  - Alto de `/albums`: en la emulacion la pagina mide exactamente el viewport (834 de 834; con 70 px menos, 764 de 764), porque en Chromium `100vh` es el viewport. En el iPad de Javi se pasa porque la pagina es `h-screen` (`src/app/[lang]/albums/page.tsx:36`) y en Safari `100vh` es el alto con la barra recogida: sobra lo que mida la barra (~70 px) y el bloque de abajo queda fuera. A 834 px la diapositiva abierta ocupa 160-660; a 764, 125-625; en el iPad mini con 70 px menos, 92-592 de 698. T3 lo resuelve con `dvh` y la escala `k`.
 - [ ] **T1** · La consulta: clausula de tableta en horizontal en `movil`/`movil-h` y `MOVIL_QUERY`/`MOVIL_H_QUERY`; `tableta-h`, `TABLETA_H_QUERY` y `useTabletaH()`. `CarruselAlbumes` aun sin cambiar (el iPad en horizontal ve la tira de momento)
   - Fichero(s): `src/lib/movil.ts`, `src/app/globals.css`
   - Comprobacion: CA3; `navegacion` verde en los dos iPad en horizontal; escritorio: capturas a 0 px (CA1)
