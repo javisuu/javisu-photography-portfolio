@@ -44,7 +44,14 @@
 
 ## Cierre
 
-- [ ] Diagnostico con build: escritorio con `--capturas-comparar` (CA1), los seis perfiles en `en` y `es`, CA11 contra `next start`. Salidas en el scratchpad para copiar a `evidencia/`
-- [ ] Push de la rama (Javi) y preview de Vercel. CA12: Javi en el iPhone 13 y el iPad mini
-- [ ] `CLAUDE.md`, `docs/design-spec-v2.md` (§2, §6 y changelog) y `docs/ESTADO.md`
-- [ ] Estado de `spec.md` → Implementada
+- [x] Diagnostico con build: escritorio con `--capturas-comparar` (CA1), los seis perfiles en `en` y `es`, CA11 contra `next start`. Salidas en el scratchpad para copiar a `evidencia/`
+    - **Medido el 2026-12-13 y 2026-12-14** sobre `1b2966a` (`next build` y `next start -p 3102`). Salidas `2026-12-12_028-cierre-*.txt` en `C:\Users\jsuqu\AppData\Local\Temp\claude\s\948425352480\scratchpad\`.
+    - **Escritorio (`next dev`, CA1):** tsc ok · lint ok · build ok · consola 0 en 6 rutas · 637 de 639. Las 7 capturas a 0 px frente a la base de T0 (`028-capturas-base`) y `currentSrc` igual. Fallan solo los dos CA11 reduced de `transicion` (439 y 442 ms, ruido de tiempos conocido). Contra `next start`: 571 de 571.
+    - **Geometria del carrusel de escritorio** (`medir-carrusel.mjs --comparar` contra la base de T0): 0 px en las cinco posiciones.
+    - **Moviles en `en`:** `iphone` y `iphone-max` 304 de 304, `ipad-mini` e `ipad` 305 de 305, `iphone-h` 294 de 294, `ipad-h` 170 de 172. En CA7 (028) el mayor cambio de alto entre frames va de 0,4 a 0,7 px (topes de 7 a 15). CA11 (028): 0 frames > 50 ms en todos (peor 16,8 ms); a CPU x4 en `iphone-max`, 0 de 1873.
+    - **Moviles en `es`:** los mismos menos los 7 de `idioma` (CA6 y consola de la seccion): al cambiar de ES a EN desde el panel, las precargas RSC de `/about`, `/albums`, `/atlas` y `/credits` dan 404 en `next start` local. No es de esta spec (solo toca `MenuMovil.tsx` y `TiraAlbumesMovil.tsx`) ni sale en produccion (`main`, mismo gesto en el dominio publico, sin 404): B16 de `docs/ESTADO.md`. Ademas, `ipad-mini` `es` tiene CA9 a 552,4 ms (tope 550, el ruido de tiempos de T3).
+    - **`ipad-h`:** los dos fallos son «deslizar cambia de album» (01 -> 01) en el carrusel de escritorio, M8 de la linea base de la 017, el mismo de la 026.
+    - **Incidencia del harness:** la primera pasada se colgo horas en `iphone-h`: el `next start` tenia atascada una sola peticion (`/_next/image` de `sol/03` a 750 px) y `/albums` no llegaba a `load`. Con el servidor reiniciado, 143 ms. El script de cierre lleva ahora un tope por paso.
+- [x] Push de la rama (Javi) y preview de Vercel. CA12: Javi, «me gusta» sobre la preview del estrechamiento (2026-12-11); la abierta del iPad mini a ~277u, su opcion 2 (2026-12-12), sin verla aun en el dispositivo
+- [x] `CLAUDE.md`, `docs/design-spec-v2.md` (§2, §6 y changelog) y `docs/ESTADO.md`
+- [x] Estado de `spec.md` → Implementada

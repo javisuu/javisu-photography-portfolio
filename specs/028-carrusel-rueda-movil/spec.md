@@ -1,6 +1,6 @@
 # Spec 028 · Carrusel movil como rueda
 
-- **Estado:** Aprobada (Javi, 2026-12-10: «acepto la spec», con las preguntas 1 a 4 respondidas; la 5 resuelta con la fusion de la 027 en `main`)
+- **Estado:** Implementada (2026-12-14; cierre en `tasks.md`). Aprobada por Javi el 2026-12-10 («acepto la spec», con las preguntas 1 a 4 respondidas; la 5 resuelta con la fusion de la 027 en `main`)
 - **Fecha:** 2026-12-10
 - **Requiere decision de Javi:** No para las cuatro zonas protegidas: no toca el wordmark, el blend, `GLSurface` ni el scroll del landing. El carrusel esta dado por cerrado, pero el cambio lo pide Javi (2026-12-10) y solo toca la tira movil (`src/motion/TiraAlbumesMovil.tsx`), no `src/motion/AlbumsCarousel.tsx`.
 
