@@ -54,6 +54,7 @@ export default memo(function LandingMovil({
   fotos,
   composicion,
   composicionH,
+  composicionT,
   exteriores,
   interiores,
   activo,
@@ -62,6 +63,8 @@ export default memo(function LandingMovil({
   composicion: ComposicionMovil;
   /** Phone landscape's own composition (T4); CSS picks it under `movil-h:`. */
   composicionH: ComposicionMovil;
+  /** Spec 029: the tablet in landscape's own; CSS picks it under `tableta-h:`. */
+  composicionT: ComposicionMovil;
   exteriores: RefObject<(HTMLDivElement | null)[]>;
   interiores: RefObject<(HTMLDivElement | null)[]>;
   /** The landing is the current route (it stays mounted, hidden, on the rest). */
@@ -74,6 +77,8 @@ export default memo(function LandingMovil({
   const altoH = composicionH.alto;
   const fondo = Math.max(alto, ...composicion.fotos.map((f) => f.y + f.h));
   const fondoH = Math.max(altoH, ...composicionH.fotos.map((f) => f.y + f.h));
+  const altoT = composicionT.alto;
+  const fondoT = Math.max(altoT, ...composicionT.fotos.map((f) => f.y + f.h));
   const raizRef = useRef<HTMLDivElement>(null);
   const [vueltas, setVueltas] = useState(VUELTAS_INICIALES);
   const [actual, setActual] = useState(0);
@@ -82,14 +87,14 @@ export default memo(function LandingMovil({
   const [revelada, setRevelada] = useState(false);
 
   useEffect(() => {
-    if (!activo || n === 0 || alto <= 0 || altoH <= 0) return;
+    if (!activo || n === 0 || alto <= 0 || altoH <= 0 || altoT <= 0) return;
     let pendiente = 0;
     const medir = () => {
       pendiente = 0;
       const modo = modoComposicion();
       const raiz = raizRef.current;
       if (modo === "escritorio" || !raiz) return;
-      const vuelta = (modo === "horizontal" ? altoH : alto) * unidadMovilPx(modo, window.innerWidth);
+      const vuelta = (modo === "tableta" ? altoT : modo === "horizontal" ? altoH : alto) * unidadMovilPx(modo, window.innerWidth);
       const arriba = raiz.getBoundingClientRect().top + window.scrollY;
       const dentro = window.scrollY - arriba;
       const ahora = Math.max(0, Math.floor(dentro / vuelta));
@@ -112,7 +117,7 @@ export default memo(function LandingMovil({
       window.removeEventListener("resize", alScroll);
       if (pendiente) cancelAnimationFrame(pendiente);
     };
-  }, [activo, n, alto, altoH]);
+  }, [activo, n, alto, altoH, altoT]);
 
   const desde = Math.max(0, Math.min(actual, vueltas - 1) - 1);
   const hastaVuelta = Math.min(vueltas - 1, actual + 1);
@@ -128,6 +133,7 @@ export default memo(function LandingMovil({
       style={{
         ["--alto" as string]: String(+((vueltas - 1) * alto + fondo).toFixed(2)),
         ["--alto-h" as string]: String(+((vueltas - 1) * altoH + fondoH).toFixed(2)),
+        ["--alto-t" as string]: String(+((vueltas - 1) * altoT + fondoT).toFixed(2)),
         overflowX: "clip",
         overflowY: "clip",
         overflowAnchor: "none",
@@ -137,6 +143,7 @@ export default memo(function LandingMovil({
         fotos.map((foto, i) => {
           const c = composicion.fotos[i];
           const ch = composicionH.fotos[i];
+          const ct = composicionT.fotos[i];
           const plana = k * n + i;
           return (
             <div
@@ -154,6 +161,9 @@ export default memo(function LandingMovil({
                 ["--xh" as string]: String(ch.x),
                 ["--yh" as string]: String(+(k * altoH + ch.y).toFixed(2)),
                 ["--wh" as string]: String(ch.w),
+                ["--xt" as string]: String(ct.x),
+                ["--yt" as string]: String(+(k * altoT + ct.y).toFixed(2)),
+                ["--wt" as string]: String(ct.w),
               }}
             >
               <div
@@ -177,7 +187,7 @@ export default memo(function LandingMovil({
                   // the srcset candidate (density-corrected, rounded to whole px:
                   // 1.5 % off on a ~48 px wide portrait).
                   style={{ aspectRatio: `${foto.width} / ${foto.height}` }}
-                  sizes={sizesFotoMovil(c.w, ch.w)}
+                  sizes={sizesFotoMovil(c.w, ch.w, ct.w)}
                 />
               </div>
             </div>

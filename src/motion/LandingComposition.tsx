@@ -23,6 +23,7 @@ import IdiomaControl from "@/components/IdiomaControl";
 import { PANEL_ID, fijarPanel, panelAbierto, suscribirPanel } from "@/components/movil/panel";
 import {
   RANGO_MOVIL_H,
+  RANGO_TABLETA_H,
   SEMILLA_MOVIL,
   componerLandingMovil,
   modoComposicion,
@@ -395,6 +396,11 @@ export default function LandingComposition({
   // T4: phone landscape's own composition (same order and seed).
   const composicionMovilH = useMemo(
     () => componerLandingMovil(fotosMovilOrden.map((f) => f.width / f.height), SEMILLA_MOVIL, RANGO_MOVIL_H),
+    [fotosMovilOrden]
+  );
+  // Spec 029: the tablet in landscape's own composition (same order and seed).
+  const composicionMovilT = useMemo(
+    () => componerLandingMovil(fotosMovilOrden.map((f) => f.width / f.height), SEMILLA_MOVIL, RANGO_TABLETA_H),
     [fotosMovilOrden]
   );
   const movilExteriores = useRef<(HTMLDivElement | null)[]>([]);
@@ -804,7 +810,7 @@ export default function LandingComposition({
       // layer's top) per frame. Same result as the rect: the position at
       // rest plus the translate already written.
       if (enMovil) {
-        const comp = modo === "horizontal" ? composicionMovilH : composicionMovil;
+        const comp = modo === "tableta" ? composicionMovilT : modo === "horizontal" ? composicionMovilH : composicionMovil;
         const fotosC = comp.fotos;
         const nM = fotosC.length;
         const els = movilExteriores.current;
@@ -913,7 +919,7 @@ export default function LandingComposition({
     }
     frame = requestAnimationFrame(update);
     return () => cancelAnimationFrame(frame);
-  }, [active, reducedMotion, layout, composicionMovil, composicionMovilH]);
+  }, [active, reducedMotion, layout, composicionMovil, composicionMovilH, composicionMovilT]);
 
   // Counter: which photo is closest to viewport-center right now, within
   // one SEQUENCE_HEIGHT_VH cycle (so it cycles 01..14..01.. with the loop).
@@ -945,7 +951,7 @@ export default function LandingComposition({
       // T3: every lap repeats the first, so the focal point is taken within
       // one lap and the distance is measured around it (lap k's last photo
       // is next to lap k+1's first).
-      const comp = modo === "horizontal" ? composicionMovilH : composicionMovil;
+      const comp = modo === "tableta" ? composicionMovilT : modo === "horizontal" ? composicionMovilH : composicionMovil;
       const { alto } = comp;
       if (alto <= 0) return;
       const focal = ((((scrollPx + window.innerHeight / 2) / u) % alto) + alto) % alto;
@@ -986,7 +992,7 @@ export default function LandingComposition({
     // `esMovil` changes once (null -> its value after hydration); on desktop
     // that is when Lenis exists for the first time. `activoMovil` is always
     // false on desktop, so desktop re-subscribes exactly when it did before.
-  }, [lenisRef, layout, esMovil, activoMovil, composicionMovil, composicionMovilH]);
+  }, [lenisRef, layout, esMovil, activoMovil, composicionMovil, composicionMovilH, composicionMovilT]);
 
   return (
     <main style={{ display: active ? undefined : "none" }}>
@@ -1106,6 +1112,7 @@ export default function LandingComposition({
         fotos={fotosMovilOrden}
         composicion={composicionMovil}
         composicionH={composicionMovilH}
+        composicionT={composicionMovilT}
         exteriores={movilExteriores}
         interiores={movilInteriores}
         activo={active}

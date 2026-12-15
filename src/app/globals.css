@@ -105,6 +105,11 @@ body {
     /* Spec 025, T4: phone landscape has its own composition (--*h). */
     height: calc(var(--alto-h) * var(--u));
   }
+  /* Spec 029: the tablet in landscape (inside movil-h too) has its own
+     composition (--*t), same unit and margins. After movil-h, so it wins. */
+  @variant tableta-h {
+    height: calc(var(--alto-t) * var(--u));
+  }
 }
 .landing-movil-foto {
   left: calc(var(--x0) + var(--x) * var(--u));
@@ -115,6 +120,11 @@ body {
     left: calc(var(--x0) + var(--xh) * var(--u));
     top: calc(var(--yh) * var(--u));
     width: calc(var(--wh) * var(--u));
+  }
+  @variant tableta-h {
+    left: calc(var(--x0) + var(--xt) * var(--u));
+    top: calc(var(--yt) * var(--u));
+    width: calc(var(--wt) * var(--u));
   }
 }
 /* Wordmark and its spec 020 tap zone share one size. Desktop: the same

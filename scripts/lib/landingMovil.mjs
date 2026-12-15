@@ -14,7 +14,7 @@
 // arrastra (CA8) y cada paso deja la pagina en un sitio medible. En webkit no
 // hay CDP: la geometria se mide con scrollTo y lo tactil sale NO MEDIBLE.
 
-import { MOVIL, MOVIL_H } from "./navegacion.mjs";
+import { MOVIL, MOVIL_H, TABLETA_H } from "./navegacion.mjs";
 import { applyCpu, frameRecorder, frameStats } from "./dispositivo.mjs";
 
 const ESPERA_LANDING = 3500;
@@ -23,6 +23,9 @@ const MARGEN_H = 47;
 const ANCHO_MAX = 0.40;
 const VISIBLES_MIN = 8, VISIBLES_MAX = 14;
 const ALTO_MAX_H = 160; // CA13 (025): en horizontal, ninguna foto de mas de 160 px de alto
+// Spec 029: la tableta en horizontal tiene su composicion (--wt) y el mismo
+// tope en proporcion a su alto: 160 de los 390 px del telefono, el 41 %.
+const ALTO_MAX_H_FRACCION = 160 / 390;
 const PASO = 0.4; // fraccion del alto del viewport por arrastre
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const r1 = (x) => (x == null ? "—" : Math.round(x * 10) / 10);
@@ -77,7 +80,7 @@ export function medirLanding() {
       const nw = img?.naturalWidth || +img?.getAttribute("width") || 0;
       const nh = img?.naturalHeight || +img?.getAttribute("height") || 0;
       const src = (img?.currentSrc || img?.src || "").split("url=").pop().split("&")[0].split("%2F").slice(-2).join("/").slice(0, 40);
-      return { k: `${el.dataset.vuelta}-${el.dataset.i}`, vuelta: +el.dataset.vuelta, i: +el.dataset.i, src, l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height, nw, nh, oculta: img ? getComputedStyle(img).visibility === "hidden" : false, numero: /\d/.test(el.textContent), wu: +el.style.getPropertyValue("--w"), wuh: +el.style.getPropertyValue("--wh") };
+      return { k: `${el.dataset.vuelta}-${el.dataset.i}`, vuelta: +el.dataset.vuelta, i: +el.dataset.i, src, l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height, nw, nh, oculta: img ? getComputedStyle(img).visibility === "hidden" : false, numero: /\d/.test(el.textContent), wu: +el.style.getPropertyValue("--w"), wuh: +el.style.getPropertyValue("--wh"), wut: +el.style.getPropertyValue("--wt") };
     });
   const lienzos = [...(main?.querySelectorAll("canvas") ?? [])].filter((c) => getComputedStyle(c).display !== "none" && c.getBoundingClientRect().width > 0).length;
   const h1 = [...document.querySelectorAll("h1")].find((h) => getComputedStyle(h).mixBlendMode === "difference");
@@ -138,8 +141,9 @@ export async function seccionLandingMovil({ browser, BASE, CTX, log, rule, addIn
   };
 
   const { ctx, p, cdp, errores } = await nuevo();
-  const [movil, horizontal] = await p.evaluate(([a, b]) => [matchMedia(a).matches, matchMedia(b).matches], [MOVIL, MOVIL_H]);
-  log(`  ${CTX.viewport.width}x${CTX.viewport.height} · movil ${movil} · horizontal ${horizontal}`);
+  const [movil, horizontal, tabletaH] = await p.evaluate(([a, b, c]) => [matchMedia(a).matches, matchMedia(b).matches, matchMedia(c).matches], [MOVIL, MOVIL_H, TABLETA_H]);
+  log(`  ${CTX.viewport.width}x${CTX.viewport.height} · movil ${movil} · horizontal ${horizontal} · tableta-h ${tabletaH}`);
+  const altoMaxH = tabletaH ? ALTO_MAX_H_FRACCION * CTX.viewport.height : ALTO_MAX_H;
   if (!movil) {
     log("  no es movil: seccion omitida");
     await ctx.close();
@@ -183,10 +187,10 @@ export async function seccionLandingMovil({ browser, BASE, CTX, log, rule, addIn
       fracciones.set(f.src, f.w / m.vw);
       if (!horizontal && f.w / m.vw > ANCHO_MAX + 0.005) malos.fraccion.add(`${f.src} ${(f.w / m.vw * 100).toFixed(1)} %`);
       // La misma fraccion del ancho en cualquier perfil: la del generador.
-      // T4: en horizontal, la composicion propia (--wh).
-      const wu = horizontal ? f.wuh : f.wu;
+      // T4: en horizontal, la composicion propia (--wh); spec 029: la tableta, la suya (--wt).
+      const wu = tabletaH ? f.wut : horizontal ? f.wuh : f.wu;
       if (Math.abs(f.w - wu * unidad) > Math.max(1, 0.01 * f.w)) malos.escala.add(`${f.src} ${r1(f.w)} frente a ${r1(wu * unidad)}`);
-      if (horizontal && f.h > ALTO_MAX_H + 0.5) malos.altoH.add(`${f.src} ${r1(f.h)} px`);
+      if (horizontal && f.h > altoMaxH + 0.5) malos.altoH.add(`${f.src} ${r1(f.h)} px`);
     }
     // CA8: nunca tres fotos seguidas (en el orden de la composicion) con el mismo borde izquierdo.
     // T3: el DOM va por ranuras (vuelta mod 3), no por vueltas: se ordena.
@@ -310,7 +314,7 @@ export async function seccionLandingMovil({ browser, BASE, CTX, log, rule, addIn
   addInv("/", "landing-movil · CA3 cada foto en pantalla cabe a lo alto y a lo ancho", malos.ancho.size === 0, [...malos.ancho].slice(0, 4).join(" | "));
   addInv("/", `landing-movil · CA8 (025) ninguna foto sale por los lados${horizontal ? ` (${MARGEN_H} px)` : ""}`, malos.fuera.size === 0, `${malos.fuera.size}: ${[...malos.fuera].slice(0, 4).join(" | ")}`);
   addInv("/", `landing-movil · CA8 (025) de ${VISIBLES_MIN} a ${VISIBLES_MAX} fotos a la vez`, malos.visibles.size === 0, [...malos.visibles].slice(0, 6).join(" | "));
-  if (horizontal) addInv("/", `landing-movil · CA13 (025) en horizontal, ninguna foto de mas de ${ALTO_MAX_H} px de alto`, malos.altoH.size === 0, `${malos.altoH.size}: ${[...malos.altoH].slice(0, 4).join(" | ")}`);
+  if (horizontal) addInv("/", `landing-movil · CA13 (025) en horizontal, ninguna foto de mas de ${Math.round(altoMaxH)} px de alto`, malos.altoH.size === 0, `${malos.altoH.size}: ${[...malos.altoH].slice(0, 4).join(" | ")}`);
   addInv("/", "landing-movil · CA8 (025) nunca tres seguidas en la misma columna", malos.columna.size === 0, [...malos.columna].slice(0, 3).join(" | "));
   if (!horizontal) addInv("/", `landing-movil · CA7 (025) ninguna foto por encima del 40 % del ancho, al menos tres tamanos${tablet ? " (tablet)" : ""}`, malos.fraccion.size === 0 && tamanos.size >= 3, `${malos.fraccion.size} anchas: ${[...malos.fraccion].slice(0, 4).join(" | ")}; tamanos ${tamanos.size}`);
   addInv("/", "landing-movil · CA7 (025) cada foto a la fraccion del ancho del generador (igual en cualquier perfil)", malos.escala.size === 0, [...malos.escala].slice(0, 4).join(" | "));

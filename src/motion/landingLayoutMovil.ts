@@ -17,7 +17,7 @@
 // the lap, and the photos are placed as if the lap repeated above and below
 // (spec 025, T3: the infinite landing stacks laps at k·alto).
 
-import { MOVIL_H_QUERY, MOVIL_QUERY } from "@/lib/movil";
+import { MOVIL_H_QUERY, MOVIL_QUERY, TABLETA_H_QUERY } from "@/lib/movil";
 
 export type FotoMovil = {
   /** Left edge, in u (0-100 across the width). */
@@ -47,6 +47,15 @@ export const RANGO_MOVIL: RangoMovil = { min: 20, max: 28, clases: 4, hueco: [11
  * photos (at most ~130 px tall, CA13: <= 160) and gaps of 4-8 u keep CA8's
  * 8-14 on screen (simulated: 9-12 on iPhone 13 and iPhone Max). */
 export const RANGO_MOVIL_H: RangoMovil = { min: 12, max: 17, clases: 4, hueco: [4, 8] };
+
+/** Spec 029: a touch tablet in landscape gets the phone-landscape design, but
+ * its screen is far less elongated (1.4 against 2.2): with the phone's range
+ * it showed 13-14 small photos at once. Its own composition, sized so it
+ * shows what the phone shows (about 9-10 at once, the largest photo about a
+ * third of the height or less), not photos made big to fill the screen.
+ * Javi chose «B» (15-21 u, gaps 6-11) over «C» (17-23) from captures on
+ * both iPads, 2026-12-15 (spec 029, T2). */
+export const RANGO_TABLETA_H: RangoMovil = { min: 15, max: 21, clases: 4, hueco: [6, 11] };
 
 export const SEMILLA_MOVIL = 25;
 
@@ -172,24 +181,27 @@ export function componerLandingMovil(
 /** `sizes` for one photo: its width in phone landscape (`wh` u of the track
  * between the 47 px margins) and in portrait (`w` vw). The last entry only
  * matters off mobile, where these photos are `display: none` and never load. */
-export function sizesFotoMovil(w: number, wh: number): string {
-  return `${MOVIL_H_QUERY} calc(${wh}vw - ${+(0.94 * wh).toFixed(2)}px), ${w}vw`;
+export function sizesFotoMovil(w: number, wh: number, wt: number): string {
+  return `${TABLETA_H_QUERY} calc(${wt}vw - ${+(0.94 * wt).toFixed(2)}px), ${MOVIL_H_QUERY} calc(${wh}vw - ${+(0.94 * wh).toFixed(2)}px), ${w}vw`;
 }
 
 export const MARGEN_H_PX = 47;
 
-export type ModoComposicion = "escritorio" | "vertical" | "horizontal";
+export type ModoComposicion = "escritorio" | "vertical" | "horizontal" | "tableta";
 
 /** Which composition the CSS is showing right now (live: the composition
  * belongs to the media query, spec 021 plan). */
 export function modoComposicion(): ModoComposicion {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") return "escritorio";
+  // Spec 029: the tablet in landscape is inside MOVIL_H_QUERY too; first.
+  if (window.matchMedia(TABLETA_H_QUERY).matches) return "tableta";
   if (window.matchMedia(MOVIL_H_QUERY).matches) return "horizontal";
   if (window.matchMedia(MOVIL_QUERY).matches) return "vertical";
   return "escritorio";
 }
 
 /** One u in px, as globals.css computes it for `.landing-movil`. */
-export function unidadMovilPx(modo: "vertical" | "horizontal", vw: number): number {
+/** The tablet in landscape uses the phone-landscape unit (spec 029). */
+export function unidadMovilPx(modo: "vertical" | "horizontal" | "tableta", vw: number): number {
   return modo === "vertical" ? vw / 100 : (vw - 2 * MARGEN_H_PX) / 100;
 }
