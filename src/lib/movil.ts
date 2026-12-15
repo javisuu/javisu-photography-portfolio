@@ -11,9 +11,16 @@
 import { useSyncExternalStore } from "react";
 
 export const MOVIL_QUERY =
-  "(pointer: coarse) and (orientation: portrait) and (max-width: 1024px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px)";
+  "(pointer: coarse) and (orientation: portrait) and (max-width: 1024px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px), (pointer: coarse) and (orientation: landscape) and (min-height: 501px) and (max-width: 1366px)";
 export const MOVIL_H_QUERY =
-  "(pointer: coarse) and (orientation: landscape) and (max-height: 500px)";
+  "(pointer: coarse) and (orientation: landscape) and (max-height: 500px), (pointer: coarse) and (orientation: landscape) and (min-height: 501px) and (max-width: 1366px)";
+/**
+ * Spec 029: a touch tablet in landscape (both iPads, up to 1366 px). It is
+ * inside both queries above (the phone-landscape design); this one marks only
+ * what differs there: /albums is the desktop carousel. Same as `tableta-h:`.
+ */
+export const TABLETA_H_QUERY =
+  "(pointer: coarse) and (orientation: landscape) and (min-height: 501px) and (max-width: 1366px)";
 
 let cache: boolean | undefined;
 
@@ -66,4 +73,23 @@ function suscribirModoAtlas(aviso: () => void) {
 
 export function useModoAtlas(): ModoAtlas {
   return useSyncExternalStore(suscribirModoAtlas, modoAtlasAhora, () => "escritorio");
+}
+
+/**
+ * Spec 029: whether a touch tablet is in landscape right now, by the LIVE
+ * query (it changes when the iPad rotates). `null` on the server and during
+ * hydration, like `useEsMovil`.
+ */
+function tabletaHAhora(): boolean {
+  return typeof window.matchMedia === "function" && window.matchMedia(TABLETA_H_QUERY).matches;
+}
+
+function suscribirTabletaH(aviso: () => void) {
+  const c = window.matchMedia(TABLETA_H_QUERY);
+  c.addEventListener("change", aviso);
+  return () => c.removeEventListener("change", aviso);
+}
+
+export function useTabletaH(): boolean | null {
+  return useSyncExternalStore(suscribirTabletaH, tabletaHAhora, enServidor);
 }

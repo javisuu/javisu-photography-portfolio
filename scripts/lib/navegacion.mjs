@@ -30,9 +30,10 @@ function leerQuery(nombre) {
 }
 export const MOVIL = leerQuery("MOVIL_QUERY");
 export const MOVIL_H = leerQuery("MOVIL_H_QUERY");
+export const TABLETA_H = leerQuery("TABLETA_H_QUERY");
 {
   const css = readFileSync(new URL("../../src/app/globals.css", import.meta.url), "utf8");
-  for (const q of [MOVIL, MOVIL_H]) {
+  for (const q of [MOVIL, MOVIL_H, TABLETA_H]) {
     if (!css.includes(`@media ${q} {`)) throw new Error(`navegacion.mjs: globals.css no tiene @media ${q}`);
   }
 }

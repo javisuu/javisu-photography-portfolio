@@ -15,14 +15,23 @@
    landscape, tablets in portrait, never a desktop window however narrow
    (no coarse pointer there). Every mobile-only rule hangs off `movil:`, so
    outside this query no effective CSS changes. `movil-h:` is the phone in
-   landscape only. Keep both conditions in sync with the spec. */
+   landscape only. Keep both conditions in sync with the spec.
+   Spec 029: a touch tablet in landscape (both iPads, up to 1366 px wide)
+   joins both, so it gets the phone-landscape design; `tableta-h:` holds
+   only what differs from the phone there (/albums is the desktop carousel).
+   Keep all three identical to src/lib/movil.ts. */
 @custom-variant movil {
-  @media (pointer: coarse) and (orientation: portrait) and (max-width: 1024px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  @media (pointer: coarse) and (orientation: portrait) and (max-width: 1024px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px), (pointer: coarse) and (orientation: landscape) and (min-height: 501px) and (max-width: 1366px) {
     @slot;
   }
 }
 @custom-variant movil-h {
-  @media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  @media (pointer: coarse) and (orientation: landscape) and (max-height: 500px), (pointer: coarse) and (orientation: landscape) and (min-height: 501px) and (max-width: 1366px) {
+    @slot;
+  }
+}
+@custom-variant tableta-h {
+  @media (pointer: coarse) and (orientation: landscape) and (min-height: 501px) and (max-width: 1366px) {
     @slot;
   }
 }

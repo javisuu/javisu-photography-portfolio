@@ -8,7 +8,7 @@
 // cajas de cada texto y de su foto, relativas a la foto, para guardarlas y
 // compararlas con --capturas-guardar / --capturas-comparar (CA3).
 
-import { MOVIL } from "./navegacion.mjs";
+import { MOVIL, MOVIL_H } from "./navegacion.mjs";
 
 const ESPERA_ALBUM = 3000;
 const ESPERA_FILA = 700;
@@ -32,7 +32,7 @@ async function medirPagina(p) {
       for (let k = 0; k < 50 && !(img.complete && img.naturalWidth > 0); k++) await new Promise((r) => setTimeout(r, 100));
     }, i);
     await p.waitForTimeout(ESPERA_FILA);
-    out.push(await p.evaluate((i) => {
+    out.push(await p.evaluate(([i, qH]) => {
       const el = document.querySelectorAll("[data-album-text][data-text-kind=beside], [data-photo-quote]")[i];
       const row = el.closest("[data-photo-index]");
       const celdaTexto = el.parentElement;
@@ -44,7 +44,7 @@ async function medirPagina(p) {
       const cs = getComputedStyle(row);
       // Spec 023: en horizontal el texto va en la columna de 200 px del pie,
       // no en el margen de la fila: su borde y su ancho util son los del pie.
-      const movilH = matchMedia("(pointer: coarse) and (orientation: landscape) and (max-height: 500px)").matches;
+      const movilH = matchMedia(qH).matches;
       const izq = movilH ? bp.left : br.left + parseFloat(cs.paddingLeft);
       const util = movilH ? bp.width : br.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
       const ratio = (+img.getAttribute("width")) / (+img.getAttribute("height"));
@@ -78,7 +78,7 @@ async function medirPagina(p) {
         aire: bt.top - bp.bottom,
         fs: ps.fontSize, lh: ps.lineHeight, estilo: ps.fontStyle, color: ps.color,
       };
-    }, i));
+    }, [i, MOVIL_H]));
   }
   return out;
 }
