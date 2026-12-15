@@ -338,6 +338,8 @@ const Slide = memo(function Slide({
 export default function AlbumsCarousel({
   albums,
   escala,
+  slugInicial,
+  alCambiarAlbum,
 }: {
   albums: AlbumWithCover[];
   /** Spec 029: only on a tablet in landscape, where `CarruselAlbumes` draws
@@ -348,6 +350,11 @@ export default function AlbumsCarousel({
    * built for, and its clones would come out at the unscaled size. Undefined
    * on desktop, where nothing here changes. */
   escala?: number;
+  /** Spec 029: the album open in the strip when a tablet turns to landscape
+   * (see CarruselAlbumes). It wins over the flight's saved slug, which may be
+   * older than whatever the strip moved to since. Absent on desktop. */
+  slugInicial?: string | null;
+  alCambiarAlbum?: (slug: string) => void;
 }) {
   const router = useRouter();
   const escalaRef = useRef(escala);
@@ -364,11 +371,14 @@ export default function AlbumsCarousel({
   // Spec 019 (Javi's answer 6): opens on the album last opened from here,
   // not on 0. null on a fresh load, so server and client agree.
   const [initialActiveIndex] = useState(() => {
-    const saved = getState().savedSlug;
+    const saved = slugInicial ?? getState().savedSlug;
     const i = saved ? albums.findIndex((a) => a.slug === saved) : -1;
     return i < 0 ? 0 : i;
   });
   const [activeIdx, setActiveIdx] = useState(initialActiveIndex);
+  useEffect(() => {
+    alCambiarAlbum?.(albums[mod(activeIdx, albums.length)].slug);
+  }, [activeIdx, albums, alCambiarAlbum]);
   const [isDragging, setIsDragging] = useState(false);
   // Mirrors travelDirRef so render has a non-ref value (reading refs
   // during render trips react-hooks/refs) to pick a newly-mounted slide's

@@ -9,7 +9,10 @@
 //
 // Spec 029: a tablet in landscape (useTabletaH, live) gets the desktop
 // carousel instead, scaled whole to fit the visible height; turning it to
-// portrait hands over to the strip and back, live.
+// portrait hands over to the strip and back, live, with the same album
+// open: the slug lives here, since this component stays mounted while the
+// two carousels swap and goes away when /albums does (so nothing changes for
+// a phone coming back from an album).
 
 import { useEffect, useState, type ComponentProps } from "react";
 import { useEsMovil, useTabletaH } from "@/lib/movil";
@@ -34,7 +37,7 @@ function medirCaja(): Caja {
  * proportions are desktop's. It only mounts on the client (useTabletaH is
  * null on the server and during hydration). Visible-height changes (Safari's
  * bars, rotating) re-measure. */
-function CarruselEscalado({ albums }: ComponentProps<typeof AlbumsCarousel>) {
+function CarruselEscalado(props: ComponentProps<typeof AlbumsCarousel>) {
   const [caja, setCaja] = useState(medirCaja);
   useEffect(() => {
     const recalc = () => setCaja(medirCaja());
@@ -58,7 +61,7 @@ function CarruselEscalado({ albums }: ComponentProps<typeof AlbumsCarousel>) {
         transformOrigin: "0 0",
       }}
     >
-      <AlbumsCarousel albums={albums} escala={caja.k} />
+      <AlbumsCarousel {...props} escala={caja.k} />
     </div>
   );
 }
@@ -66,7 +69,8 @@ function CarruselEscalado({ albums }: ComponentProps<typeof AlbumsCarousel>) {
 export default function CarruselAlbumes({ albums }: ComponentProps<typeof AlbumsCarousel>) {
   const esMovil = useEsMovil();
   const tabletaH = useTabletaH();
-  if (tabletaH) return <CarruselEscalado albums={albums} />;
-  if (esMovil) return <TiraAlbumesMovil albums={albums} />;
+  const [abierto, setAbierto] = useState<string | null>(null);
+  if (tabletaH) return <CarruselEscalado albums={albums} slugInicial={abierto} alCambiarAlbum={setAbierto} />;
+  if (esMovil) return <TiraAlbumesMovil albums={albums} slugInicial={abierto} alCambiarAlbum={setAbierto} />;
   return <AlbumsCarousel albums={albums} />;
 }

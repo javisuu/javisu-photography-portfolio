@@ -435,11 +435,27 @@ const Lamina = memo(function Lamina({
   );
 }, sameSlide);
 
-export default function TiraAlbumesMovil({ albums }: { albums: AlbumWithCover[] }) {
+export default function TiraAlbumesMovil({
+  albums,
+  slugInicial,
+  alCambiarAlbum,
+}: {
+  albums: AlbumWithCover[];
+  /** Spec 029: the album open in the other carousel when a tablet turns to
+   * portrait (see CarruselAlbumes); null or absent opens on 0, as before. */
+  slugInicial?: string | null;
+  alCambiarAlbum?: (slug: string) => void;
+}) {
   const [geo, setGeo] = useState<Geo>(firstGeo);
   const geoRef = useRef(geo);
-  const [initialActiveIndex] = useState(0);
+  const [initialActiveIndex] = useState(() => {
+    const i = slugInicial ? albums.findIndex((a) => a.slug === slugInicial) : -1;
+    return i < 0 ? 0 : i;
+  });
   const [activeIdx, setActiveIdx] = useState(initialActiveIndex);
+  useEffect(() => {
+    alCambiarAlbum?.(albums[mod(activeIdx, albums.length)].slug);
+  }, [activeIdx, albums, alCambiarAlbum]);
   const [directionSnapshot, setDirectionSnapshot] = useState(1);
 
   const offsetPxRef = useRef(0);
