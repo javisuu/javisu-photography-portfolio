@@ -43,6 +43,7 @@ import {
   TRAIL_MAX_PX,
 } from "./carouselPhysics";
 import {
+  abortReturn,
   preloadFirstPhoto,
   snapshotCarousel,
   startAlbumOpen,
@@ -70,6 +71,13 @@ const CLICK_DRAG_TOLERANCE_PX = 5;
 const STEP_DISTANCE = S + GAP;
 const WHEEL_SENSITIVITY = 0.045; // px/frame of velocity injected per combined wheel-delta px
 const DRAG_SENSITIVITY = 0.7; // px/frame of velocity injected per px of pointer movement since the last frame
+// Spec 029: on a tablet in landscape (the `escala` prop) a finger drives it.
+// 0.7 moves the strip ~8x as far as the pointer (0.7 * FRICTION / (1 -
+// FRICTION)): a slow 150 px swipe spun 9 albums on both iPads. This is the
+// mobile strip's gain (TiraAlbumesMovil.tsx, spec 024): at a steady drag the
+// velocity equals the finger's speed, so it follows the finger 1:1 and
+// release keeps that as momentum. Desktop keeps 0.7.
+const DRAG_SENSITIVITY_TACTIL = (1 - FRICTION) / FRICTION;
 const OPEN_EPSILON_PX = 0.5; // a slide within this of its resting target width (S if inactive, natural width if active) counts as "settled" — see driftRef in the physics loop
 
 // Every folded slide is exactly S wide, so the slot count needed to
@@ -327,8 +335,25 @@ const Slide = memo(function Slide({
   );
 }, sameSlide);
 
-export default function AlbumsCarousel({ albums }: { albums: AlbumWithCover[] }) {
+export default function AlbumsCarousel({
+  albums,
+  escala,
+}: {
+  albums: AlbumWithCover[];
+  /** Spec 029: only on a tablet in landscape, where `CarruselAlbumes` draws
+   * this carousel inside a box scaled by `escala` (k ≤ 1). The physics stays
+   * in desktop px: the width it lays out to is the logical one (innerWidth /
+   * k) and drags are divided by k. Its presence also means no flight either
+   * way: the album it opens is the mobile one, which the flight was never
+   * built for, and its clones would come out at the unscaled size. Undefined
+   * on desktop, where nothing here changes. */
+  escala?: number;
+}) {
   const router = useRouter();
+  const escalaRef = useRef(escala);
+  useLayoutEffect(() => {
+    escalaRef.current = escala;
+  }, [escala]);
   // 1440 is a reasonable first-paint guess, corrected to the real window
   // size in the mount/resize effect below.
   const [viewportWidth, setViewportWidth] = useState(1440);
@@ -460,14 +485,14 @@ export default function AlbumsCarousel({ albums }: { albums: AlbumWithCover[] })
   // frame — no persisted position to reconcile.
   useEffect(() => {
     function recalc() {
-      const vw = window.innerWidth;
+      const vw = window.innerWidth / (escala ?? 1);
       viewportWidthRef.current = vw;
       setViewportWidth(vw);
     }
     recalc();
     window.addEventListener("resize", recalc);
     return () => window.removeEventListener("resize", recalc);
-  }, []);
+  }, [escala]);
 
   // The single rAF loop that owns all motion. Per frame: integrate
   // velocity into offsetPx (or ease it toward 0 once velocity is low and
@@ -498,7 +523,7 @@ export default function AlbumsCarousel({ albums }: { albums: AlbumWithCover[] })
         const dx = dragCurrentXRef.current - dragLastXRef.current;
         // Dragging left advances forward (matches the wheel/keyboard sign
         // convention: negative screen movement = "go to next album").
-        dragInput = -dx * DRAG_SENSITIVITY;
+        dragInput = -dx * (escalaRef.current === undefined ? DRAG_SENSITIVITY : DRAG_SENSITIVITY_TACTIL);
         input += dragInput;
         dragLastXRef.current = dragCurrentXRef.current;
       }
@@ -774,10 +799,16 @@ export default function AlbumsCarousel({ albums }: { albums: AlbumWithCover[] })
     return () => root.removeEventListener("wheel", onWheel);
   }, []);
 
+  // Spec 029: the pointer in the carousel's own px (see `escala`).
+  function xLogico(e: React.PointerEvent) {
+    return e.clientX / (escalaRef.current ?? 1);
+  }
+
   function onPointerDown(e: React.PointerEvent) {
-    dragStartXRef.current = e.clientX;
-    dragCurrentXRef.current = e.clientX;
-    dragLastXRef.current = e.clientX;
+    const x = xLogico(e);
+    dragStartXRef.current = x;
+    dragCurrentXRef.current = x;
+    dragLastXRef.current = x;
     dragDistanceRef.current = 0;
     isDraggingRef.current = true;
     setIsDragging(true);
@@ -790,8 +821,9 @@ export default function AlbumsCarousel({ albums }: { albums: AlbumWithCover[] })
 
   function onPointerMove(e: React.PointerEvent) {
     if (!isDraggingRef.current) return;
-    dragCurrentXRef.current = e.clientX;
-    dragDistanceRef.current = Math.abs(e.clientX - dragStartXRef.current);
+    const x = xLogico(e);
+    dragCurrentXRef.current = x;
+    dragDistanceRef.current = Math.abs(x - dragStartXRef.current);
   }
 
   function onPointerUp() {
@@ -802,7 +834,7 @@ export default function AlbumsCarousel({ albums }: { albums: AlbumWithCover[] })
     // value — releasing naturally continues that as momentum, no separate
     // "fling" calculation needed.
     if (pendingNavHrefRef.current && dragDistanceRef.current <= CLICK_DRAG_TOLERANCE_PX) {
-      startFlight();
+      if (escalaRef.current === undefined) startFlight();
       router.push(pendingNavHrefRef.current);
     }
     pendingNavHrefRef.current = null;
@@ -827,6 +859,12 @@ export default function AlbumsCarousel({ albums }: { albums: AlbumWithCover[] })
   // laid out at the real viewport width (the resize effect's re-render).
   useLayoutEffect(() => {
     if (getState().phase !== "vuelta") return;
+    // Spec 029: no flight on a tablet (see `escala`): drop the frozen album
+    // at once; the saved slug has already opened the right album.
+    if (escalaRef.current !== undefined) {
+      abortReturn("tableta");
+      return;
+    }
     const root = rootRef.current;
     if (!root) return;
     root.style.visibility = "hidden";
@@ -895,7 +933,7 @@ export default function AlbumsCarousel({ albums }: { albums: AlbumWithCover[] })
   return (
     <div
       ref={rootRef}
-      className="flex h-full w-full flex-col items-center justify-center gap-[15px] overflow-hidden pt-[74px] movil:invisible"
+      className="flex h-full w-full flex-col items-center justify-center gap-[15px] overflow-hidden pt-[74px] movil:invisible tableta-h:visible"
     >
       <div
         style={{
@@ -969,7 +1007,7 @@ export default function AlbumsCarousel({ albums }: { albums: AlbumWithCover[] })
           height) — z-20 keeps it above the slides, matching the landing
           page's chrome convention. */}
       <div
-        className="pointer-events-none fixed inset-x-0 bottom-[60px] z-20 flex justify-end px-6 text-[14px] tabular-nums text-[#666] md:px-10 movil:bottom-[94px] movil-h:bottom-[73px]"
+        className="pointer-events-none fixed inset-x-0 bottom-[60px] z-20 flex justify-end px-6 text-[14px] tabular-nums text-[#666] md:px-10 movil:bottom-[94px] movil-h:bottom-[73px] tableta-h:bottom-[60px]"
       >
         <div ref={counterRef} className="flex items-center gap-3">
           <span>{String(mod(activeIdx, albums.length) + 1).padStart(2, "0")}</span>
