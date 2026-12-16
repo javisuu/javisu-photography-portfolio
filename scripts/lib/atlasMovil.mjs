@@ -3,7 +3,7 @@
 // `Atlas.dc.html` y `Atlas-A.dc.html`) y las decisiones de Javi del
 // 2026-12-09 (specs/027-atlas-movil/spec.md).
 //
-// Solo en modo dispositivo. Fuera de movil (iPad en horizontal) comprueba
+// Solo en modo dispositivo. Fuera de movil (desde la spec 029 ningun perfil de --dispositivo) comprueba
 // solo su parte de CA1: el visor lateral de siempre y `RESET VIEW`.
 //
 // Lee la maqueta por atributos `data-*` que no cambian nada visible:

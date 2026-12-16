@@ -1,7 +1,7 @@
 // Seccion `album-movil` del diagnostico (spec 023): la pagina de album en
 // movil, segun el lienzo «Album A · Alternada» (docs/referencias/movil/).
 //
-// Solo en modo dispositivo. Si el perfil no es movil (iPad en horizontal),
+// Solo en modo dispositivo. Si el perfil no es movil (desde la spec 029 ningun perfil de --dispositivo),
 // comprueba solo CA4: que alli siguen GLSurface y Lenis.
 //
 // Las medidas del lienzo son a 390 px de ancho. En vertical se escalan por

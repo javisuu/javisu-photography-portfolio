@@ -2,8 +2,11 @@
 // tira vertical de «Albumes A» (docs/referencias/movil/Albums-A.dc.html) con
 // la fisica del carrusel de escritorio girada.
 //
-// Solo en modo dispositivo. Si el perfil no es movil (iPad en horizontal),
-// comprueba solo CA4: que alli sigue el carrusel de escritorio.
+// Solo en modo dispositivo. Si el perfil no es movil, comprueba solo CA4: que
+// alli sigue el carrusel de escritorio. Desde la spec 029 la tableta en
+// horizontal es movil pero lleva el carrusel de escritorio escalado: la mide
+// scripts/lib/carruselTableta.mjs (CA3, CA7), y en los perfiles de tableta,
+// en las dos orientaciones, tambien el giro (CA7b).
 //
 // Las medidas del lienzo son a 390 px de ancho y se escalan por la unidad de
 // la tira, u (window.__tira.estado.u: ancho / 390 en vertical); la tipografia
@@ -18,7 +21,8 @@
 // data-tira-info, data-tira-titulo, data-tira-lugar, data-tira-contador; y la
 // sonda de solo lectura window.__tira.
 
-import { MOVIL, MOVIL_H } from "./navegacion.mjs";
+import { MOVIL, MOVIL_H, TABLETA_H } from "./navegacion.mjs";
+import { esTableta, seccionCarruselTableta, seccionGiroTableta } from "./carruselTableta.mjs";
 import { touchSwipe } from "./dispositivo.mjs";
 
 const LIENZO = 390;
@@ -217,8 +221,15 @@ function ca7(m) {
 export async function seccionCarruselMovil({ browser, BASE, CTX, log, rule, addInv }) {
   rule("carrusel-movil");
   const { ctx, p } = await abrir(browser, CTX, BASE);
-  const [movil, horizontal] = await p.evaluate(([q, qh]) => [matchMedia(q).matches, matchMedia(qh).matches], [MOVIL, MOVIL_H]).catch(() => [false, false]);
+  const [movil, horizontal, tabletaH] = await p.evaluate((qs) => qs.map((q) => matchMedia(q).matches), [MOVIL, MOVIL_H, TABLETA_H]).catch(() => [false, false, false]);
   const m0 = await medir(p).catch(() => null);
+
+  if (tabletaH) {
+    await ctx.close();
+    await seccionCarruselTableta({ browser, BASE, CTX, log, addInv });
+    await seccionGiroTableta({ browser, BASE, CTX, log, addInv });
+    return;
+  }
 
   if (!movil) {
     await ctx.close();
@@ -282,6 +293,9 @@ export async function seccionCarruselMovil({ browser, BASE, CTX, log, rule, addI
   }
 
   await gestos({ browser, BASE, CTX, log, addInv });
+  // Spec 029, CA7b: al final, para no dejar la tira esperando a mitad de las
+  // medidas de tiempo.
+  if (esTableta(CTX)) await seccionGiroTableta({ browser, BASE, CTX, log, addInv });
 }
 
 // ---------------------------------------------------------------------------

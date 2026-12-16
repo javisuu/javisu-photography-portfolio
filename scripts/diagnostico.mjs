@@ -698,7 +698,8 @@ if (deviceMode && !only) {
       results.noMedible.push(`gestos · ${g}`);
     }
   } else {
-    const firstAlbum = `/album/${[...readFileSync(new URL("../src/data/photos.ts", import.meta.url), "utf8").matchAll(/^\s*slug: "([^"]+)",$/gm)][0][1]}`;
+    const albumSlugs = [...readFileSync(new URL("../src/data/photos.ts", import.meta.url), "utf8").matchAll(/^\s*slug: "([^"]+)",$/gm)].map((m) => m[1]);
+    const firstAlbum = `/album/${albumSlugs[0]}`;
     for (const reduced of [false, true]) {
       const label = reduced ? " (reduced motion)" : "";
       const open = async (route) => {
@@ -733,13 +734,20 @@ if (deviceMode && !only) {
           return el ? el.querySelector("span")?.textContent ?? null : null;
         }).catch(() => null);
         const before = await counter();
+        // Spec 029 (M8): en la tableta en horizontal, el carrusel de
+        // escritorio escalado sigue al dedo 1:1; un deslizamiento lento de
+        // 150 px pasa exactamente un album, sin depender de que el contador
+        // (circular, 4 albumes) no vuelva al mismo numero.
+        const escalado = await p.evaluate(() => !!document.querySelector("[data-carrusel-escalado]")).catch(() => false);
         if (tira) await touchSwipe(cdp, { x: vw / 2, y: vh * 0.6 }, { x: vw / 2, y: vh * 0.3 });
+        else if (escalado) await touchSwipe(cdp, { x: vw * 0.6, y: vh / 2 }, { x: vw * 0.6 - 150, y: vh / 2 }, { steps: 30, stepMs: 25 });
         else await touchSwipe(cdp, { x: vw * 0.8, y: vh / 2 }, { x: vw * 0.2, y: vh / 2 });
         await p.waitForTimeout(GESTURE_SETTLE_MS);
         const after = await counter();
         await ctx.close();
-        log(`  /albums deslizar ${tira ? "hacia arriba (tira)" : "a la izquierda"}${label}: album abierto ${before} -> ${after}`);
-        addInv("/albums", `deslizar cambia de album${label}`, before !== null && after !== null && after !== before, `${before} -> ${after}`);
+        log(`  /albums deslizar ${tira ? "hacia arriba (tira)" : escalado ? "150 px a la izquierda (escalado)" : "a la izquierda"}${label}: album abierto ${before} -> ${after}`);
+        const siguiente = before === null ? null : String((Number(before) % albumSlugs.length) + 1).padStart(2, "0");
+        addInv("/albums", `deslizar cambia de album${label}`, before !== null && after !== null && (escalado ? after === siguiente : after !== before), `${before} -> ${after}${escalado ? ` (esperado ${siguiente})` : ""}`);
       }
       // atlas: arrastre (lambda0) y pellizco (R)
       {
@@ -818,13 +826,13 @@ function arrivalSampler() {
 // ---------- navegacion ----------
 // Spec 020: barra inferior, panel de SUQUIA y barra del album en movil
 // (scripts/lib/navegacion.mjs). En escritorio, o con un perfil que no es
-// movil (iPad en horizontal), comprueba que nada de eso aparece.
+// movil (desde la spec 029 ningun perfil de --dispositivo), comprueba que nada de eso aparece.
 if (!only) {
   await seccionNavegacion({ browser, BASE, CTX, log, rule, addInv, rutas: routes, motor: DEV.motor, noMedible: (results.noMedible ??= []) });
 }
 // ---------- landing-movil ----------
 // Spec 021: el landing en movil (scripts/lib/landingMovil.mjs). Solo con
-// --dispositivo; si el perfil no es movil (iPad en horizontal), se omite.
+// --dispositivo; si el perfil no es movil (desde la spec 029 ningun perfil de --dispositivo), se omite.
 if (deviceMode && (!only || only === "/")) {
   await seccionLandingMovil({ browser, BASE, CTX, log, rule, addInv, motor: DEV.motor, cpu: DEV.cpu, noMedible: (results.noMedible ??= []) });
 }
@@ -837,7 +845,7 @@ if (deviceMode && (!only || only.startsWith("/album/"))) {
 }
 // ---------- album-movil ----------
 // Spec 023: la pagina de album en movil (scripts/lib/albumMovil.mjs). Solo
-// con --dispositivo; fuera de movil (iPad en horizontal) comprueba que el
+// con --dispositivo; fuera de movil (desde la spec 029 ningun perfil de --dispositivo) comprueba que el
 // album sigue con GLSurface y Lenis.
 if (deviceMode && (!only || only.startsWith("/album/"))) {
   const amSlugs = only ? [only.slice("/album/".length)] : [...readFileSync(new URL("../src/data/photos.ts", import.meta.url), "utf8").matchAll(/^\s*slug: "([^"]+)",$/gm)].map((x) => x[1]);
@@ -845,14 +853,14 @@ if (deviceMode && (!only || only.startsWith("/album/"))) {
 }
 // ---------- carrusel-movil ----------
 // Spec 024: /albums en movil, la tira vertical (scripts/lib/carruselMovil.mjs).
-// Solo con --dispositivo; fuera de movil (iPad en horizontal) comprueba que
+// Solo con --dispositivo; fuera de movil (desde la spec 029 ningun perfil de --dispositivo) comprueba que
 // sigue el carrusel de escritorio.
 if (deviceMode && (!only || only === "/albums")) {
   await seccionCarruselMovil({ browser, BASE, CTX, log, rule, addInv });
 }
 // ---------- atlas-movil ----------
 // Spec 027: /atlas en movil, la hoja inferior (scripts/lib/atlasMovil.mjs).
-// Solo con --dispositivo; fuera de movil (iPad en horizontal) comprueba que
+// Solo con --dispositivo; fuera de movil (desde la spec 029 ningun perfil de --dispositivo) comprueba que
 // sigue el visor lateral.
 if (deviceMode && (!only || only === "/atlas")) {
   await seccionAtlasMovil({ browser, BASE, CTX, log, rule, addInv, motor: DEV.motor });
