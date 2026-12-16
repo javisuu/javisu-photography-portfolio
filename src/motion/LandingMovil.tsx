@@ -4,6 +4,7 @@ import Image from "next/image";
 import { memo, useEffect, useRef, useState, type RefObject } from "react";
 import type { Photo } from "@/data/photos";
 import { useEnIdioma } from "@/i18n/hooks";
+import { useEsMovil } from "@/lib/movil";
 import { modoComposicion, sizesFotoMovil, unidadMovilPx, type ComposicionMovil } from "./landingLayoutMovil";
 
 // Spec 025: the landing's photos on mobile. Rendered by LandingComposition
@@ -48,6 +49,14 @@ const VUELTAS_INICIALES = 2;
 /** Append a lap when less than this many screens are left below. */
 const MARGEN_PANTALLAS = 2;
 
+/** Whether a lap-0 photo can be on the first screen in some mode, from its
+ * top in composition units: a tall phone in portrait shows ~217 u (844 /
+ * 3.9), a phone in landscape ~52 u and the iPad mini in landscape ~83 u
+ * (`unidadMovilPx`). With margin: a wrong guess only changes a priority. */
+function primeraPantalla(y: number, yh: number, yt: number): boolean {
+  return y < 230 || yh < 60 || yt < 95;
+}
+
 // memo: LandingComposition re-renders on every counter change; these props
 // are stable (memoised composition, refs), so the up to 93 photos don't.
 export default memo(function LandingMovil({
@@ -72,6 +81,10 @@ export default memo(function LandingMovil({
 }) {
   // Spec 026: the alts in the page's language.
   const enIdioma = useEnIdioma();
+  // Spec 029: the photos load eagerly on a mobile load only. This layer is
+  // mounted (display: none) on desktop too, where an eager <img> would still
+  // download all 31; there, and on the server, they stay lazy as before.
+  const esMovil = useEsMovil();
   const n = fotos.length;
   const { alto } = composicion;
   const altoH = composicionH.alto;
@@ -206,6 +219,17 @@ export default memo(function LandingMovil({
                   // 1.5 % off on a ~48 px wide portrait).
                   style={{ aspectRatio: `${foto.width} / ${foto.height}` }}
                   sizes={sizesFotoMovil(c.w, ch.w, ct.w)}
+                  // Spec 029 (Javi's yes, 2026-12-16): eager, not next/image's
+                  // lazy. Safari only starts a lazy image when it is nearly on
+                  // screen, so a fast flick reached blank photo boxes (WebKit
+                  // probe: up to 22 % of the screen blank, 0 % eager), and the
+                  // third slot's fresh <img>s waited again for cached files.
+                  // Every lap repeats the same 31 files, so this is 31 requests
+                  // once. Only lap 0's photos that can be on the first screen
+                  // keep the default priority (the entrance waits on them).
+                  // Lazy until hydration (`esMovil` null), then eager.
+                  loading={esMovil === true ? "eager" : "lazy"}
+                  fetchPriority={esMovil === true && !(k === 0 && primeraPantalla(c.y, ch.y, ct.y)) ? "low" : undefined}
                 />
               </div>
             </div>
