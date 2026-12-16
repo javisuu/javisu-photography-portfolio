@@ -85,6 +85,24 @@ export default memo(function LandingMovil({
   // Once lap 0 has been unmounted and comes back, the entrance is long over:
   // it mounts visible, not at the server's opacity 0.
   const [revelada, setRevelada] = useState(false);
+  // Spec 029 (Javi's yes, 2026-12-16): leaving the landing puts the laps back
+  // at the start, while it is hidden. On the way back the page is at scrollY 0
+  // (LandingComposition) and the entrance measures lap 0 in a layout effect,
+  // before this layer's own scroll measure runs: with the laps of the last
+  // visit still in place (lap 0 unmounted, or the slots at laps 3–5), the pile
+  // was computed from the wrong rects and the photos flew in from above or
+  // below the centre. Lap 0 also goes back to waiting for its entrance, as on
+  // the first load; both entrance paths set every lap-0 photo's opacity.
+  // Adjusted during render (React's pattern for state that follows a prop),
+  // so the reset is committed in the same render that hides the landing.
+  const [activoAntes, setActivoAntes] = useState(activo);
+  if (activo !== activoAntes) {
+    setActivoAntes(activo);
+    if (!activo) {
+      setActual(0);
+      setRevelada(false);
+    }
+  }
 
   useEffect(() => {
     if (!activo || n === 0 || alto <= 0 || altoH <= 0 || altoT <= 0) return;
