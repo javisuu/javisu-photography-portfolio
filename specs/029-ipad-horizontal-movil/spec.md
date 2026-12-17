@@ -1,6 +1,6 @@
 # Spec 029 · El iPad en horizontal con el diseño movil
 
-- **Estado:** Aprobada (Javi, 2026-12-14: «Está bien que se adapte el diseño del movil al ipad», con las preguntas 1 a 7 respondidas; ver «Decisiones de Javi»)
+- **Estado:** Implementada (2026-12-17; T6, Javi en su iPad mini: «está genial»). Aprobada (Javi, 2026-12-14: «Está bien que se adapte el diseño del movil al ipad», con las preguntas 1 a 7 respondidas; ver «Decisiones de Javi»)
 - **Fecha:** 2026-12-14
 - **Requiere decision de Javi:** Si (motivo: GLSurface, porque el landing y el album dejarian de montarlo en un iPad en horizontal; scroll infinito, porque el landing pasaria del bucle de Lenis al infinito movil de la spec 025; y choca con el spec, ver abajo)
 
