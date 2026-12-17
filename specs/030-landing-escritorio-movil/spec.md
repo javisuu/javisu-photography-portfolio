@@ -11,7 +11,7 @@ Javi (2026-12-14, al aprobar la spec 029) quiere un landing de escritorio mas pa
 Hoy los dos landings son distintos:
 
 - **Escritorio:** las 15 fotos destacadas (`isFeatured`, `getFeaturedPhotos()` en `src/data/photos.ts:526`, montadas desde `src/app/layout.tsx:48`), en una composicion escrita a mano para 1440x900 (`LANDING_LAYOUT`, `src/motion/LandingComposition.tsx:231-247`): de 15 a 31 vw de ancho, una secuencia de 320 vh (`SEQUENCE_HEIGHT_VH`, `:63`) repetida dos veces (`COPIES`, `:83`) para el bucle infinito de Lenis (`useLenis({ infinite: true }`, `:376`), pintadas por `GLSurface` con la curvatura del landing (`BEND_DEPTH = 1`, `:59`). Cada foto lleva su numero debajo (`:1101`) y hay un contador `01 / 15` (`:1197`). El design spec dice «9–10» fotos con «2–3 on screen at a time» (`docs/design-spec-v2.md` §1); cuantas se ven hoy a la vez a 1440x900: SIN VERIFICAR (lo mide T0).
-- **Movil (spec 025):** las 31 fotos, en una composicion generada desde una semilla (`SEMILLA_MOVIL`, `src/motion/landingLayoutMovil.ts:60`), del 20 al 28 % del ancho para una 3:2 en cuatro tamaños y huecos de 11–20 u (rango «A», `RANGO_MOVIL`, `:42`), 8–14 fotos a la vez, sin numeros, vueltas que se reciclan (`src/motion/LandingMovil.tsx`).
+- **Movil (spec 025):** las 31 fotos, en una composicion generada desde una semilla (`SEMILLA_MOVIL`, `src/motion/landingLayoutMovil.ts:60`), del 20 al 28 % del ancho para una 3:2 en cuatro tamaños y huecos de 11–20 u (rango «A», `RANGO_MOVIL`, `:42`), 8–14 fotos a la vez, sin numero bajo cada foto (el contador `NN / 31` si sigue, `src/motion/LandingComposition.tsx:1199-1202`), vueltas que se reciclan (`src/motion/LandingMovil.tsx`).
 
 ## Objetivo
 
@@ -48,9 +48,9 @@ Los rangos de CA3 y CA4 los fija Javi en T de diseño (preguntas 1 a 3), eligien
 |---|---|---|
 | CA1 | `node scripts/diagnostico.mjs --capturas-comparar <base de T0>` (escritorio 1440x900) | Consola 0 en las 6 rutas; las capturas de `/albums`, el album, el atlas y sus estados, a 0 px; la del landing cambia (es el objetivo) y se guarda como base nueva; las invariantes de T0 sin fallos nuevos (blend sin ancestros que lo rompan, `SUQUIA` en reposo, ninguna `.landing-photo` a opacidad 0, buffer del canvas igual a su caja por el dpr) |
 | CA2 | `node scripts/medir-carrusel.mjs --geometria … --comparar <base de T0>` | 0 px en las cinco posiciones (el carrusel no cambia) |
-| CA3 | Seccion nueva del diagnostico, `landing-escritorio`, a 1440x900 y a 1280x800, en 10 posiciones de scroll a lo largo de una vuelta | Fotos visibles a la vez dentro del rango de Javi (marcador: mas que en T0); ancho de cada foto dentro de su rango (marcador: el maximo menor que los 31 vw de hoy); ninguna se solapa con otra en reposo; hueco minimo entre vecinas el que fije Javi; ninguna dentro de la banda de la cabecera en reposo |
+| CA3 | Seccion nueva del diagnostico, `landing-escritorio`, a 1440x900 y a 1280x800, en 10 posiciones de scroll a lo largo de una vuelta | Rango D2: 7-10 fotos visibles a la vez a 1440x900; ancho de cada foto entre 13·√(r/1,5) y 18·√(r/1,5) vw (r, su proporcion; tope 38 vw); ninguna se solapa con otra, contando su numero, en reposo y a lo largo de la vuelta con el parallax; aire minimo entre vecinas de 2 vw (marcador: lo confirma Javi con las capturas de T1; el design spec pedia ~60 px); ninguna dentro de la banda de la cabecera con `scrollY` 0 |
 | CA4 | La misma seccion: rueda hasta recorrer 3 vueltas enteras | El bucle no se acaba ni salta: `scrollY` sigue creciendo o envuelve sin que ninguna foto visible cambie de sitio entre dos fotogramas mas de lo que mueve la rueda |
-| CA5 | Seccion `entrada /` del diagnostico (escritorio, cache vacia, 3 repeticiones) | 0 frames > 50 ms; el monton se forma con todas las fotos de la primera pantalla, sin tope (P5); no aparece el contador `NN / NN` y cada foto conserva su numero (P4) y llega al reposo en no mas de lo medido en T0 + 10 % |
+| CA5 | Seccion `entrada /` del diagnostico (escritorio, cache vacia, 3 repeticiones) | 0 frames > 50 ms; el monton se forma con todas las fotos de la primera pantalla, sin tope (P5); llega al reposo en no mas de lo medido en T0 + 70 ms por cada participante de mas (`PILE_JOIN_MIN_GAP_MS`, el espaciado entre uniones) + 10 %. No aparece el contador `NN / NN` de escritorio y cada foto conserva su numero (P4) |
 | CA6 | Secciones de fallo forzado de GL (`fallo de textura forzado`, `bitmap vacio forzado`, `contexto perdido forzado`) en escritorio | Las mismas fotos visibles con el fallo que sin el, y el landing cae entero al DOM como hoy |
 | CA7 | Seccion `barra de scroll` y `fotos enteras` | Sin barra de pagina; cada foto del landing con su proporcion natural (< 1 % de desviacion) |
 | CA8 | `node scripts/diagnostico.mjs --url <next start> --dispositivo <perfil>` en `iphone`, `iphone-max`, `ipad-mini`, `ipad`, `iphone --horizontal`, `ipad-mini --horizontal` e `ipad --horizontal` | Las mismas invariantes que en T0, sin fallos nuevos: el movil no cambia |
@@ -68,7 +68,12 @@ Respuestas del 2026-12-17 (testimonio en la conversacion: «la idea es cambiar l
 
 Respuestas del 2026-12-17, segunda tanda (testimonio: «1. vale 2. generada 3. si»):
 
-- **P2, tamaño y cuantas a la vez:** se eligen a ojo entre 2 o 3 rangos en capturas a 1440x900, como el «B» de la tableta. Pendiente: las capturas y la eleccion.
+- **P2, tamaño y cuantas a la vez:** se eligen a ojo entre 2 o 3 rangos en capturas a 1440x900, como el «B» de la tableta.
+
+Tercera tanda, 2026-12-17 (testimonio: «d2, los numeros si»):
+
+- **P2:** **D2**: 13-18 u de ancho para una 3:2 (1 u = 1 vw), en cuatro tamaños, huecos de 6-10 u, con el generador del movil (`componerLandingMovil`, semilla 25). En la maqueta a 1440x900: 7-10 fotos a la vez, de 115 a 286 px de ancho, alto maximo 262 px, una vuelta de 3503 px (3,9 pantallas). Frente a D1 (11-15 u, 8-12 a la vez) y D3 (15-21 u, 6-9). Maquetas estaticas, sin `GLSurface` ni parallax: `030-rangos/` del scratchpad de la sesion (`rangos.mjs`, `informe.txt`, `D1-3.png`, `D2-3.png`, `D3-3.png`), por copiar a `evidencia/`.
+- **P4 confirmada:** el numero bajo cada foto se queda; el contador se quita.
 - **P3, composicion:** generada desde una semilla, como el movil, respetando la banda de SUQUIA y la de la cabecera.
 - **P6, el bucle:** una vuelta es la seleccion entera (las 31) una vez.
 
@@ -77,6 +82,6 @@ Respuestas del 2026-12-17, segunda tanda (testimonio: «1. vale 2. generada 3. s
 1. ~~**Que fotos**~~ Respondida: las 31.
 2. **Cuantas a la vez y de que tamaño:** ¿enseño dos o tres rangos en capturas a 1440x900 (por ejemplo del 12 al 18 vw y del 15 al 22 vw) para que elijas, como el «B» de la tableta?
 3. ~~**Composicion**~~ Respondida: generada desde semilla.
-4. ~~**Numeros y contador**~~ Respondida: fuera el contador, se quedan los numeros (lectura por confirmar).
+4. ~~**Numeros y contador**~~ Respondida: fuera el contador de escritorio, se quedan los numeros (confirmado). El contador del movil no se toca.
 5. ~~**La entrada**~~ Respondida: sin tope, todas las de la primera pantalla.
 6. ~~**El bucle**~~ Respondida: una vuelta son las 31 una vez.
