@@ -64,13 +64,19 @@ Respuestas del 2026-12-17 (testimonio en la conversacion: «la idea es cambiar l
 - **P1, que fotos:** las 31, todas. Se deja de filtrar por `isFeatured` en el landing de escritorio.
 - **P4, numeros y contador:** se quita el contador (`01 / 15`, `src/motion/LandingComposition.tsx:1197`); el numero bajo cada foto se queda. Lectura de «los nuevos los dejaria» como «los numeros»: pendiente de que Javi la confirme.
 - **P5, la entrada:** sin tope. Forman el monton todas las fotos cuya posicion final cae en la primera pantalla.
-- **Posicion:** la composicion cambia (no se conserva `LANDING_LAYOUT`). Si se genera desde semilla o se escribe a mano sigue siendo la P3.
+- **Posicion:** la composicion cambia (no se conserva `LANDING_LAYOUT`).
+
+Respuestas del 2026-12-17, segunda tanda (testimonio: «1. vale 2. generada 3. si»):
+
+- **P2, tamaño y cuantas a la vez:** se eligen a ojo entre 2 o 3 rangos en capturas a 1440x900, como el «B» de la tableta. Pendiente: las capturas y la eleccion.
+- **P3, composicion:** generada desde una semilla, como el movil, respetando la banda de SUQUIA y la de la cabecera.
+- **P6, el bucle:** una vuelta es la seleccion entera (las 31) una vez.
 
 ## Preguntas abiertas
 
 1. ~~**Que fotos**~~ Respondida: las 31.
 2. **Cuantas a la vez y de que tamaño:** ¿enseño dos o tres rangos en capturas a 1440x900 (por ejemplo del 12 al 18 vw y del 15 al 22 vw) para que elijas, como el «B» de la tableta?
-3. **Composicion:** ¿generada desde una semilla, como el movil (añadir fotos no exige recolocar nada a mano), o escrita a mano como hoy? Recomendacion: generada, con la banda de SUQUIA y la de la cabecera como zonas que respeta.
+3. ~~**Composicion**~~ Respondida: generada desde semilla.
 4. ~~**Numeros y contador**~~ Respondida: fuera el contador, se quedan los numeros (lectura por confirmar).
 5. ~~**La entrada**~~ Respondida: sin tope, todas las de la primera pantalla.
-6. **El bucle:** con mas fotos la vuelta es mas larga. ¿Te vale que una vuelta sea toda la seleccion una vez, como en el movil?
+6. ~~**El bucle**~~ Respondida: una vuelta son las 31 una vez.
