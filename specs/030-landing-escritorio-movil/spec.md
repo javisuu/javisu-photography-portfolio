@@ -50,18 +50,27 @@ Los rangos de CA3 y CA4 los fija Javi en T de diseño (preguntas 1 a 3), eligien
 | CA2 | `node scripts/medir-carrusel.mjs --geometria … --comparar <base de T0>` | 0 px en las cinco posiciones (el carrusel no cambia) |
 | CA3 | Seccion nueva del diagnostico, `landing-escritorio`, a 1440x900 y a 1280x800, en 10 posiciones de scroll a lo largo de una vuelta | Fotos visibles a la vez dentro del rango de Javi (marcador: mas que en T0); ancho de cada foto dentro de su rango (marcador: el maximo menor que los 31 vw de hoy); ninguna se solapa con otra en reposo; hueco minimo entre vecinas el que fije Javi; ninguna dentro de la banda de la cabecera en reposo |
 | CA4 | La misma seccion: rueda hasta recorrer 3 vueltas enteras | El bucle no se acaba ni salta: `scrollY` sigue creciendo o envuelve sin que ninguna foto visible cambie de sitio entre dos fotogramas mas de lo que mueve la rueda |
-| CA5 | Seccion `entrada /` del diagnostico (escritorio, cache vacia, 3 repeticiones) | 0 frames > 50 ms; el monton se forma con las fotos de la primera pantalla (cuantas: pregunta 5) y llega al reposo en no mas de lo medido en T0 + 10 % |
+| CA5 | Seccion `entrada /` del diagnostico (escritorio, cache vacia, 3 repeticiones) | 0 frames > 50 ms; el monton se forma con todas las fotos de la primera pantalla, sin tope (P5); no aparece el contador `NN / NN` y cada foto conserva su numero (P4) y llega al reposo en no mas de lo medido en T0 + 10 % |
 | CA6 | Secciones de fallo forzado de GL (`fallo de textura forzado`, `bitmap vacio forzado`, `contexto perdido forzado`) en escritorio | Las mismas fotos visibles con el fallo que sin el, y el landing cae entero al DOM como hoy |
 | CA7 | Seccion `barra de scroll` y `fotos enteras` | Sin barra de pagina; cada foto del landing con su proporcion natural (< 1 % de desviacion) |
 | CA8 | `node scripts/diagnostico.mjs --url <next start> --dispositivo <perfil>` en `iphone`, `iphone-max`, `ipad-mini`, `ipad`, `iphone --horizontal`, `ipad-mini --horizontal` e `ipad --horizontal` | Las mismas invariantes que en T0, sin fallos nuevos: el movil no cambia |
 | CA9 | Escritorio con `--cpu 4`, rueda continua por el landing | Frames > 50 ms no peor que en T0 (la medida exacta la define el plan) |
 | CA10 | Javi, en su navegador de escritorio, sobre la preview de Vercel | «Mas fotos y mas pequeñas», el landing sigue fluido y la entrada se ve como hoy; visto bueno a ojo |
 
+## Decisiones de Javi
+
+Respuestas del 2026-12-17 (testimonio en la conversacion: «la idea es cambiar la posicion y añadir nuevas imagenes a la landing en ordenador, el contador lo quitaria y los nuevos los dejaria, pondria todas las fotos. No pongas tope en la entrada»):
+
+- **P1, que fotos:** las 31, todas. Se deja de filtrar por `isFeatured` en el landing de escritorio.
+- **P4, numeros y contador:** se quita el contador (`01 / 15`, `src/motion/LandingComposition.tsx:1197`); el numero bajo cada foto se queda. Lectura de «los nuevos los dejaria» como «los numeros»: pendiente de que Javi la confirme.
+- **P5, la entrada:** sin tope. Forman el monton todas las fotos cuya posicion final cae en la primera pantalla.
+- **Posicion:** la composicion cambia (no se conserva `LANDING_LAYOUT`). Si se genera desde semilla o se escribe a mano sigue siendo la P3.
+
 ## Preguntas abiertas
 
-1. **Que fotos:** ¿las 31, como en el movil, o una seleccion mayor que las 15 destacadas de hoy?
+1. ~~**Que fotos**~~ Respondida: las 31.
 2. **Cuantas a la vez y de que tamaño:** ¿enseño dos o tres rangos en capturas a 1440x900 (por ejemplo del 12 al 18 vw y del 15 al 22 vw) para que elijas, como el «B» de la tableta?
 3. **Composicion:** ¿generada desde una semilla, como el movil (añadir fotos no exige recolocar nada a mano), o escrita a mano como hoy? Recomendacion: generada, con la banda de SUQUIA y la de la cabecera como zonas que respeta.
-4. **Numeros y contador:** el movil quito el numero bajo cada foto y el contador. ¿En escritorio se quedan los dos, se quitan los dos, o solo uno?
-5. **La entrada:** hoy forman el monton las destacadas que caen en la primera pantalla (7 de 15 a 1440x900, `CLAUDE.md`). Con fotos mas pequeñas caben mas: ¿todas las de la primera pantalla, o un tope?
+4. ~~**Numeros y contador**~~ Respondida: fuera el contador, se quedan los numeros (lectura por confirmar).
+5. ~~**La entrada**~~ Respondida: sin tope, todas las de la primera pantalla.
 6. **El bucle:** con mas fotos la vuelta es mas larga. ¿Te vale que una vuelta sea toda la seleccion una vez, como en el movil?
