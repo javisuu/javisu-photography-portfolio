@@ -1,6 +1,6 @@
 # Plan 030 · El landing de escritorio, mas parecido al movil
 
-- **Spec:** `spec.md` (respuestas de Javi el 2026-12-17: las 31 fotos, D2, generada, sin contador, con numeros, entrada sin tope, una vuelta = las 31). Plan pendiente de su aprobacion.
+- **Spec:** `spec.md` (respuestas de Javi el 2026-12-17: las 31 fotos, D2, generada, sin contador, con numeros, entrada sin tope, una vuelta = las 31). Plan aprobado por Javi el 2026-12-18 («apruebo»), con las dos decisiones abiertas: solape 0 con aire minimo («si a la colision y superposicion de fotos»; se confirma con las capturas de T1) y fuera la regla de 2,4x por debajo de 900 px («si a lo de ventanas estrechas»). El «si» cubre el scroll infinito y `GLSurface` en lo que describe este plan.
 
 ## Enfoque
 
@@ -16,7 +16,7 @@ En `LandingComposition`: la posicion de cada foto pasa de `vw`/`vh` a `vw` en lo
 
 **Carga:** hoy las 15 copias 0 van con `priority`. Con 31, solo las de la vuelta 0 que pueden caer en la primera pantalla (las mismas que participan en la entrada, a 1440x900 y a 1280x800) llevan `priority`; las demas, lazy. Las copias 1, lazy como hoy.
 
-**Ventanas de escritorio de menos de 900 px:** hoy cada foto se agranda 2,4 veces (`globals.css:87-88`, `actualWidthVw`). Con la composicion generada eso solapa las fotos. Propuesta: se quita esa regla y por debajo de 900 px se ve la misma composicion a escala, como el movil vertical en una tableta. **Decision de Javi.**
+**Ventanas de escritorio de menos de 900 px:** hoy cada foto se agranda 2,4 veces (`globals.css:87-88`, `actualWidthVw`). Con la composicion generada eso solapa las fotos. Se quita esa regla y por debajo de 900 px se ve la misma composicion a escala, como el movil vertical en una tableta (Javi, 2026-12-18).
 
 Se descarto copiar el generador en un fichero de escritorio aparte: dos copias del mismo algoritmo se separarian con el tiempo.
 
@@ -28,7 +28,7 @@ Se descarto copiar el generador en un fichero de escritorio aparte: dos copias d
 | `src/motion/landingLayoutEscritorio.ts` | crear | `RANGO_ESCRITORIO` (D2), el desfase de la cabecera y la composicion de escritorio, pura y determinista (servidor y cliente iguales) |
 | `src/motion/LandingComposition.tsx` | modificar | Fuera `LANDING_LAYOUT` y `buildLayout`; posiciones en `vw`; alto de la vuelta; participacion en la entrada; `priority` solo en la primera pantalla; fuera el contador de escritorio y `focalIndex`; `sizes` con los anchos nuevos |
 | `src/app/layout.tsx` | modificar | `photos` en vez de `getFeaturedPhotos()` para el escritorio |
-| `src/app/globals.css` | modificar | Fuera la regla de 2,4x por debajo de 900 px (si Javi lo aprueba) |
+| `src/app/globals.css` | modificar | Fuera la regla de 2,4x por debajo de 900 px |
 | `scripts/lib/landingEscritorio.mjs`, `scripts/diagnostico.mjs` | crear / modificar | Seccion `landing-escritorio` (CA3, CA4); lo que hoy cuente 15 fotos o el contador de escritorio |
 | `CLAUDE.md`, `docs/design-spec-v2.md` §1 | modificar al cierre | 15 destacadas → 31 generadas, «7 de 15» participantes, contador, el rango D2 |
 

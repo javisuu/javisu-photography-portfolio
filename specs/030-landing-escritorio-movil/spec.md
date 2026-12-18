@@ -1,6 +1,6 @@
 # Spec 030 · El landing de escritorio, mas parecido al movil
 
-- **Estado:** Borrador
+- **Estado:** Aprobada (Javi, 2026-12-18: «apruebo»)
 - **Fecha:** 2026-12-17
 - **Requiere decision de Javi:** Si (motivo: scroll infinito, porque cambia la longitud del bucle de Lenis; GLSurface, porque cambia cuantas texturas sube y cuantas fotos entran en el monton de la entrada; y choca con el spec, ver abajo)
 

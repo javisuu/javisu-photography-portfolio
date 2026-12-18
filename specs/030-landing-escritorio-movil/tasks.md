@@ -1,6 +1,6 @@
 # Tareas 030 · El landing de escritorio, mas parecido al movil
 
-- **Plan:** `plan.md` (pendiente de aprobacion de Javi)
+- **Plan:** `plan.md` (aprobado el 2026-12-18)
 
 Pasos atomicos, en orden. Cada uno deja el sitio en un estado que carga sin errores y tiene su comprobacion. Zonas protegidas: scroll infinito y `GLSurface` (el «si» de Javi al plan cubre lo que aqui se describe; nada mas).
 
@@ -14,7 +14,7 @@ Pasos atomicos, en orden. Cada uno deja el sitio en un estado que carga sin erro
   - Fichero(s): `scripts/lib/landingEscritorio.mjs` (nuevo), `scripts/diagnostico.mjs`
   - Comprobacion: corre contra el landing de T0 y da sus cifras de hoy (fotos a la vez, anchos, solapes, bucle); falla donde debe (CA3 pide D2); las comprobaciones de T0 que contaban 15 fotos o el contador quedan adaptadas, sin bajar lo que miden
 - [ ] **T3** · El landing usa la composicion generada con las 31 fotos
-  - Fichero(s): `src/motion/LandingComposition.tsx`, `src/app/layout.tsx`, `src/app/globals.css` (regla de 2,4x, si Javi la aprueba)
+  - Fichero(s): `src/motion/LandingComposition.tsx`, `src/app/layout.tsx`, `src/app/globals.css` (fuera la regla de 2,4x)
   - Comprobacion: CA3, CA4, CA6, CA7; invariantes de escritorio de CA1; consola 0; `landing-movil` en `iphone` e `ipad-mini --horizontal`
 - [ ] **T4** · Fuera el contador de escritorio
   - Fichero(s): `src/motion/LandingComposition.tsx`
