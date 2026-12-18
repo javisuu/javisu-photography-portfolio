@@ -1,6 +1,6 @@
 # Tareas 030 · El landing de escritorio, mas parecido al movil
 
-- **Plan:** `plan.md` (aprobado el 2026-12-18)
+- **Plan:** `plan.md` (aprobado el 2026-12-18). **Spec descartada el 2026-12-18 tras T2** (ver `spec.md`, Descarte): T3 a T6 y el cierre no se hacen.
 
 Pasos atomicos, en orden. Cada uno deja el sitio en un estado que carga sin errores y tiene su comprobacion. Zonas protegidas: scroll infinito y `GLSurface` (el «si» de Javi al plan cubre lo que aqui se describe; nada mas).
 
@@ -11,7 +11,7 @@ Pasos atomicos, en orden. Cada uno deja el sitio en un estado que carga sin erro
 - [x] **T1** · Generador con opciones de escritorio y composicion D2
   - Fichero(s): `src/motion/landingLayoutMovil.ts`, `src/motion/landingLayoutEscritorio.ts` (nuevo)
   - Comprobacion: JSON movil identico al de T0; composicion de escritorio sin solapes y con el aire minimo, contando el numero; capturas estaticas a 1440x900 (como `030-rangos/`) **que Javi ve antes de T3**, con el aire propuesto
-  - Resultado (2026-12-18): `componerLandingMovil` acepta `opciones` (`solapeMax`, `aire`, `pie`, `candidatos`), con los valores del movil por defecto; cada candidata reclama su caja mas el numero y el aire. `src/motion/landingLayoutEscritorio.ts`: `RANGO_ESCRITORIO` (D2), `AIRE_ESCRITORIO` 2 u, `PIE_ESCRITORIO` 2 u, `CABECERA_ESCRITORIO` 8 u, 64 candidatas, `componerLandingEscritorio`. **Movil identico:** orden y las tres composiciones iguales al JSON de T0 (`030-t0/composiciones.mjs`, `composiciones-t1.json`). **Escritorio:** vuelta de 243,27 u (3503 px a 1440), aire minimo entre cajas con su numero 2,39 u, sin solapes, tambien contra la vuelta anterior y la siguiente; anchos 8,0-19,9 u (las verticales, mas estrechas: misma area que una 3:2), alto maximo 18,2 u. Capturas a 1440x900 en `030-t1/` (`D2-escritorio-1..3.png`, `capturas.mjs`): 7, 10 y 10 fotos a la vez, como la maqueta D2. tsc y lint limpios. **Pendiente: que Javi vea las capturas antes de T3.**
+  - Resultado (2026-12-18): `componerLandingMovil` acepta `opciones` (`solapeMax`, `aire`, `pie`, `candidatos`), con los valores del movil por defecto; cada candidata reclama su caja mas el numero y el aire. `src/motion/landingLayoutEscritorio.ts`: `RANGO_ESCRITORIO` (D2), `AIRE_ESCRITORIO` 2 u, `PIE_ESCRITORIO` 2 u, `CABECERA_ESCRITORIO` 8 u, 64 candidatas, `componerLandingEscritorio`. **Movil identico:** orden y las tres composiciones iguales al JSON de T0 (`030-t0/composiciones.mjs`, `composiciones-t1.json`). **Escritorio:** vuelta de 243,27 u (3503 px a 1440), aire minimo entre cajas con su numero 2,39 u, sin solapes, tambien contra la vuelta anterior y la siguiente; anchos 8,0-19,9 u (las verticales, mas estrechas: misma area que una 3:2), alto maximo 18,2 u. Capturas a 1440x900 en `030-t1/` (`D2-escritorio-1..3.png`, `capturas.mjs`): 7, 10 y 10 fotos a la vez, como la maqueta D2. tsc y lint limpios. Javi vio las capturas y pidio mas densidad con solapes (variantes E1-E3, `030-t1b/`) y luego el diseño del iPad tumbado (`030-t1c/`); ninguna lo convencio. **Revertido al descartar la spec:** `landingLayoutMovil.ts` vuelve a T0 y `landingLayoutEscritorio.ts` se borra.
 - [x] **T2** · Seccion `landing-escritorio` del diagnostico
   - Fichero(s): `scripts/lib/landingEscritorio.mjs` (nuevo), `scripts/diagnostico.mjs`
   - Comprobacion: corre contra el landing de T0 y da sus cifras de hoy (fotos a la vez, anchos, solapes, bucle); falla donde debe (CA3 pide D2); las comprobaciones de T0 que contaban 15 fotos o el contador quedan adaptadas, sin bajar lo que miden
@@ -35,3 +35,8 @@ Pasos atomicos, en orden. Cada uno deja el sitio en un estado que carga sin erro
 - [ ] Criterios de aceptacion de la spec ejecutados
 - [ ] `CLAUDE.md` (landing persistente: 15 destacadas, «7 de 15», el contador) y `docs/design-spec-v2.md` §1 reescrita con lo decidido
 - [ ] Estado de `spec.md` → Implementada
+
+## Descarte
+
+- [x] `src/motion/landingLayoutMovil.ts` a su estado de T0; `src/motion/landingLayoutEscritorio.ts` borrado. Composiciones moviles identicas al JSON de T0; tsc y lint limpios.
+- [x] `scripts/lib/landingEscritorio.mjs` sin las comprobaciones de D2 (CA3): solo CA4 (bucle, falla hoy por B19) y CA9 (frames de la rueda continua).

@@ -1,6 +1,6 @@
 # Spec 030 · El landing de escritorio, mas parecido al movil
 
-- **Estado:** Aprobada (Javi, 2026-12-18: «apruebo»)
+- **Estado:** Descartada (Javi, 2026-12-18: «no me convencen, creo que cerraremos esta spec como abortada», tras ver D2 sin solapes, las variantes densas E1-E3 y el diseño del iPad tumbado en escritorio). Aprobada antes el mismo dia («apruebo»).
 - **Fecha:** 2026-12-17
 - **Requiere decision de Javi:** Si (motivo: scroll infinito, porque cambia la longitud del bucle de Lenis; GLSurface, porque cambia cuantas texturas sube y cuantas fotos entran en el monton de la entrada; y choca con el spec, ver abajo)
 
@@ -85,3 +85,7 @@ Tercera tanda, 2026-12-17 (testimonio: «d2, los numeros si»):
 4. ~~**Numeros y contador**~~ Respondida: fuera el contador de escritorio, se quedan los numeros (confirmado). El contador del movil no se toca.
 5. ~~**La entrada**~~ Respondida: sin tope, todas las de la primera pantalla.
 6. ~~**El bucle**~~ Respondida: una vuelta son las 31 una vez.
+
+## Descarte (2026-12-18)
+
+Javi vio cinco composiciones generadas para el escritorio y no lo convencio ninguna: D2 sin solapes (`030-t1/`), E1-E3 con solapes y mas densas (`030-t1b/`, 10-24 fotos a la vez) y el rango «B» del iPad tumbado escalado al escritorio (`030-t1c/`, 8-11 a la vez). El landing de escritorio se queda como esta (15 destacadas, `LANDING_LAYOUT`). Lo que queda de la spec: la medida del bucle y de la rueda continua (`scripts/lib/landingEscritorio.mjs`, CA4 y CA9) y el defecto que encontro, B19. El generador (`src/motion/landingLayoutMovil.ts`) vuelve a su estado de T0, con las composiciones moviles identicas al JSON de T0 (`030-t0/composiciones-descartada.json`).
