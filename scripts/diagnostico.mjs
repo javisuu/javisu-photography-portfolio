@@ -21,6 +21,7 @@ import { parseCapturasArgs, guardarPng, guardarJson, leerJson, compararPng } fro
 import { seccionTransicion } from "./lib/transicion.mjs";
 import { seccionNavegacion, MOVIL } from "./lib/navegacion.mjs";
 import { seccionLandingMovil } from "./lib/landingMovil.mjs";
+import { seccionLandingEscritorio } from "./lib/landingEscritorio.mjs";
 import { seccionNotasMovil, medirCajasNotas, compararCajasNotas } from "./lib/notasMovil.mjs";
 import { seccionAlbumMovil, medirCajasAlbum, compararCajasAlbum } from "./lib/albumMovil.mjs";
 import { seccionCarruselMovil } from "./lib/carruselMovil.mjs";
@@ -835,6 +836,12 @@ if (!only) {
 // --dispositivo; si el perfil no es movil (desde la spec 029 ningun perfil de --dispositivo), se omite.
 if (deviceMode && (!only || only === "/")) {
   await seccionLandingMovil({ browser, BASE, CTX, log, rule, addInv, motor: DEV.motor, cpu: DEV.cpu, noMedible: (results.noMedible ??= []) });
+}
+// ---------- landing-escritorio ----------
+// Spec 030: el landing de escritorio generado (scripts/lib/landingEscritorio.mjs).
+// Solo sin --dispositivo.
+if (!deviceMode && (!only || only === "/")) {
+  await seccionLandingEscritorio({ browser, BASE, log, rule, addInv, motor: DEV.motor, cpu: DEV.cpu });
 }
 // ---------- notas-movil ----------
 // Spec 022: notas y citas del album en movil (scripts/lib/notasMovil.mjs).
