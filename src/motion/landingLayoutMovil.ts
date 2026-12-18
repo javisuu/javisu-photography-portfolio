@@ -116,11 +116,29 @@ function solape(a: Caja, b: Caja): number {
  * previous and next laps), the least overlap, and away from the previous
  * photo's column.
  */
+/** Spec 030: what the desktop landing needs on top of the mobile rules. The
+ * defaults are mobile's, so the mobile compositions stay identical. */
+export type OpcionesComposicion = {
+  /** Largest share of either photo another may cover (mobile: a third). */
+  solapeMax?: number;
+  /** Minimum air between two photos' boxes, in u (mobile: none). */
+  aire?: number;
+  /** Extra height counted under each photo, in u: its number (mobile: none). */
+  pie?: number;
+  /** Random x candidates tried per photo (mobile: 24). */
+  candidatos?: number;
+};
+
 export function componerLandingMovil(
   ratios: number[],
   semilla = SEMILLA_MOVIL,
-  rango: RangoMovil = RANGO_MOVIL
+  rango: RangoMovil = RANGO_MOVIL,
+  opciones: OpcionesComposicion = {}
 ): ComposicionMovil {
+  const solapeMax = opciones.solapeMax ?? SOLAPE_MAX;
+  const aire = opciones.aire ?? 0;
+  const pie = opciones.pie ?? 0;
+  const candidatos = opciones.candidatos ?? CANDIDATOS;
   const azar = aleatorio(semilla);
   const n = ratios.length;
   if (n === 0) return { fotos: [], alto: 0 };
@@ -154,19 +172,22 @@ export function componerLandingMovil(
     const previa = fotos[i - 1];
     const antes = fotos[i - 2];
     let mejor: { x: number; nota: number } | null = null;
-    for (let k = 0; k < CANDIDATOS; k++) {
+    for (let k = 0; k < candidatos; k++) {
       const x = MARGEN + azar() * (100 - 2 * MARGEN - w);
-      const yo = { x, y: ys[i], w, h };
+      // Spec 030: the box this photo claims, its number and the air around
+      // it included (all zero on mobile, so it is the photo itself there).
+      const zona = { x: x - aire, y: ys[i] - aire, w: w + 2 * aire, h: h + pie + 2 * aire };
       let peor = 0;
       let total = 0;
       for (const o of otras) {
-        const s = solape(yo, o);
+        const s = solape(zona, { ...o, h: o.h + pie });
         if (!s) continue;
         total += s;
         peor = Math.max(peor, s / (o.w * o.h), s / (w * h));
       }
-      // Hard rule: never more than a third of either photo covered.
-      let nota = peor > SOLAPE_MAX ? 1000 + peor : total / (w * h);
+      // Hard rule: never more than a third of either photo covered (on
+      // desktop, never touching at all: spec 030).
+      let nota = peor > solapeMax ? 1000 + peor : total / (w * h);
       // Away from the previous photo's column (CA8: never three in a row
       // on the same left edge), and a little from the one before it.
       if (previa) nota += Math.max(0, 1 - Math.abs(x + w / 2 - (previa.x + previa.w / 2)) / 30);
