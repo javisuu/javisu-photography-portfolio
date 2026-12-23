@@ -1,7 +1,7 @@
 # Plan 031 · Recarga del landing de escritorio (B2)
 
 - **Spec:** `spec.md` (aprobada el 2026-12-23)
-- **Plan:** borrador, pendiente de la aprobacion de Javi
+- **Plan:** aprobado por Javi el 2026-12-23 («si»)
 
 ## Enfoque
 

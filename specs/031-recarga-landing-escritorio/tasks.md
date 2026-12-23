@@ -1,6 +1,6 @@
 # Tareas 031 · Recarga del landing de escritorio (B2)
 
-- **Plan:** `plan.md` (borrador, pendiente de la aprobacion de Javi)
+- **Plan:** `plan.md` (aprobado por Javi el 2026-12-23: «si»)
 
 Pasos atomicos, en orden. Cada uno deja el sitio en un estado que carga sin errores y tiene su comprobacion.
 
