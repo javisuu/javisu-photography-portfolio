@@ -22,6 +22,7 @@ import { seccionTransicion } from "./lib/transicion.mjs";
 import { seccionNavegacion, MOVIL } from "./lib/navegacion.mjs";
 import { seccionLandingMovil } from "./lib/landingMovil.mjs";
 import { seccionLandingEscritorio } from "./lib/landingEscritorio.mjs";
+import { seccionRecarga } from "./lib/recarga.mjs";
 import { seccionNotasMovil, medirCajasNotas, compararCajasNotas } from "./lib/notasMovil.mjs";
 import { seccionAlbumMovil, medirCajasAlbum, compararCajasAlbum } from "./lib/albumMovil.mjs";
 import { seccionCarruselMovil } from "./lib/carruselMovil.mjs";
@@ -842,6 +843,13 @@ if (deviceMode && (!only || only === "/")) {
 // Solo sin --dispositivo.
 if (!deviceMode && (!only || only === "/")) {
   await seccionLandingEscritorio({ browser, BASE, log, rule, addInv, motor: DEV.motor, cpu: DEV.cpu });
+}
+// ---------- recarga ----------
+// Spec 031 (B2): recargar el landing de escritorio bajado, y el scroll de un
+// album al volver y al recargar (scripts/lib/recarga.mjs). Solo sin
+// --dispositivo; --recarga-edge repite CA2 con Microsoft Edge.
+if (!deviceMode && (!only || only === "/")) {
+  await seccionRecarga({ browser, BASE, log, rule, addInv, motor: DEV.motor, edge: args.includes("--recarga-edge") });
 }
 // ---------- notas-movil ----------
 // Spec 022: notas y citas del album en movil (scripts/lib/notasMovil.mjs).
