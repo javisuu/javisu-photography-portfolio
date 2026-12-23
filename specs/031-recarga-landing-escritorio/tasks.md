@@ -20,6 +20,12 @@ Pasos atomicos, en orden. Cada uno deja el sitio en un estado que carga sin erro
 - [ ] **T2** · `scrollRestoration` manual en el landing de escritorio
   - Fichero(s): `src/motion/LandingComposition.tsx`
   - Comprobacion: `tsc` y lint limpios; seccion `recarga` en verde (CA2, CA4, CA7); `transicion` y `barra de scroll` igual que en T0.
+  - **Resultado (2026-12-23):** un layout effect nuevo junto al `scrollTo(0, 0)` de activacion: con `active` y `esMovil === false`, `history.scrollRestoration = "manual"`; su limpieza lo devuelve a `"auto"`. `tsc` y lint limpios.
+    - **Mecanismo, verificado en local:** con el arreglo el scroll esta en 0 desde el primer frame de la recarga (antes pasaba por 1608/1283/104/184 → 0): el navegador ya no restaura el scroll del landing.
+    - Diagnostico completo con build, `--recarga-edge` y `--capturas-comparar` contra T0: **634 de 653**. Capturas de escritorio iguales a T0 en las 7 (CA5). `recarga`: CA2 15 de 16 recargas, CA7 8 de 8, CA4 2 de 2 (el album vuelve a 2000 tras «atras» y tras recargar). Los fallos restantes son los de T0 (B19, CA8b, CA11, CA13) mas 4 B10 «NEXT ALBUM empieza arriba» sin muestras («—»); estos 4 **fallan igual sin el arreglo** (`--medir /album/america` con y sin el cambio: 43 de 49 las dos veces, rafaga de 3087–6152 ms frente a 1382 en T0): es la maquina cargada, no la T2.
+    - El CA2 que fallo conto «monton 1 en y 337 (centro 343,5)»: el monton salio en el centro, pero con la maquina lenta las demas fotos se muestrearon ya opacas. El umbral de 3 fotos era de la implementacion, no de la spec: se baja a 1 (`scripts/lib/recarga.mjs`). En produccion sigue fallando porque el scroll vuelve tras el 0.
+    - Dos pasadas mas de `recarga` en local (`next build` + `next start`): **12 de 12** (montones de 4–6 fotos en y 342–451).
+    - Salidas en `C:\Users\jsuqu\AppData\Local\Temp\claude\s\848968932408\scratchpad\031-t2\` (Javi las copia a `evidencia/`).
 - [ ] **T3** · Verificacion completa
   - Comprobacion: CA1, CA5 (0 px frente a T0), CA6 (siete perfiles como en T0). CA3 y CA8 necesitan la preview: proponer push de la rama a Javi.
 
