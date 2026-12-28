@@ -65,9 +65,9 @@ Los nombres de los albumes (America, Norte, Sol, NY) no cambian (Javi, 2026-12-0
 | America | San Miguel Street | San Miguel Street | Calle de San Miguel |
 | America | Paseo por San Miguel | A Walk Through San Miguel | Paseo por San Miguel |
 | America | Bougainvillea | Bougainvillea | Buganvilla |
-| America | We are the people | We Are the People | Somos la gente |
+| America | We are the people | We Are the People | We Are the People (Javi, 2026-12-28: guiño a la canción, igual en los dos) |
 | America | Horses in the Dust | Horses in the Dust | Caballos en el polvo |
-| America | Cowboy | Cowboy | Vaquero |
+| America | Cowboy | Cowboy | Cowboy (Javi, 2026-12-28: igual en los dos) |
 | America | Una tarde con el caballo Orio | An Afternoon with Orio the Horse | Una tarde con el caballo Orio |
 | America | End of the World | End of the World | El fin del mundo |
 | America | San Blas Island (Casa de Papel) | San Blas Island (Casa de Papel) | Isla de San Blas (Casa de Papel) |
@@ -86,7 +86,7 @@ Los nombres de los albumes (America, Norte, Sol, NY) no cambian (Javi, 2026-12-0
 | NY | Vessel | Vessel | Vessel |
 | NY | Some pizza? | Some Pizza? | ¿Una pizza? |
 | NY | Statue of Liberty | Statue of Liberty | Estatua de la Libertad |
-| Sol | Dune in San Sebastián | Dune in San Sebastián | Duna en San Sebastián |
+| Sol | Dune in San Sebastián | Dune in San Sebastián | Dune en San Sebastián (Javi, 2026-12-28: guiño a la peli) |
 | Sol | Tarde con amigos | Afternoon with Friends | Tarde con amigos |
 | Sol | Red Sun, Boat | Red Sun, Boat | Sol rojo, barco |
 | Sol | PreEclipse | Pre-Eclipse | Antes del eclipse |

@@ -146,3 +146,10 @@ Cada uno es un comando con su resultado esperado. `<es>` es la URL en espanol de
 5. **Etiquetas de interfaz.** «ABOUT ME» → «SOBRE MÍ», «ALBUMS» → «ÁLBUMES», «NEXT ALBUM» → «SIGUIENTE ÁLBUM», «Close» → «Cerrar»… ¿Te propongo la tabla entera para que la apruebes?
 6. **Titulos de foto y lugares.** ¿Se traducen? Por ejemplo, «San Miguel Street» o «España & France» frente a «Spain & France». Los nombres de ciudad quedan como estan.
 7. **El titulo del album** («América», «Norte», «Sol», «NY»): ¿igual en los dos idiomas?
+
+## Enmienda 2 · Tres titulos iguales en los dos idiomas (Javi, 2026-12-28)
+
+Javi: «somos la gente es "We are the people" tanto en inglés como en español, giño a la cancion, "Duna en San Sebastián", "Dune" giño a la peli, "vaquero" cowbow en ambas»; y sobre la duna, «dune en san sebastian».
+
+- `We Are the People` y `Cowboy` se quedan en ingles tambien en ES; la duna pasa a `Dune en San Sebastián` en ES. EN no cambia.
+- Cambiado en `src/data/photos.ts` (los tres `title.es`) y en `textos.md`.
