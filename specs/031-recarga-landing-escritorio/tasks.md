@@ -28,6 +28,13 @@ Pasos atomicos, en orden. Cada uno deja el sitio en un estado que carga sin erro
     - Salidas en `C:\Users\jsuqu\AppData\Local\Temp\claude\s\848968932408\scratchpad\031-t2\` (Javi las copia a `evidencia/`).
 - [ ] **T3** · Verificacion completa
   - Comprobacion: CA1, CA5 (0 px frente a T0), CA6 (siete perfiles como en T0). CA3 y CA8 necesitan la preview: proponer push de la rama a Javi.
+  - **Resultado (2026-12-23 a 2026-12-28):**
+    - **CA1:** el diagnostico de T2 (634 de 653): los mismos fallos que T0 mas 4 B10 que fallan igual sin el arreglo (maquina cargada, ver T2).
+    - **CA5:** capturas de escritorio iguales a T0 en las 7.
+    - **CA6**, siete perfiles con el arreglo (T0 entre parentesis): iphone 304/304 (304/304), iphone-max 304/304 (304/304), ipad-mini 306/308 (307/308), ipad 306/308 (306/308), iphone-h 294/294, ipad-mini-h 306/306, ipad-h 306/306 (iguales). Lo que falla en iPad e iPad mini son tiempos de CA9 de `carrusel-movil` (despliegue 450–550 ms y fundido con movimiento reducido); el despliegue que anade el iPad mini ya fallaba en el iPad en T0, y el arreglo no actua en movil (`esMovil !== false`). Salidas en `...\scratchpad\031-t2\`.
+    - Rama subida por Javi el 2026-12-23 (`origin/feat/031-recarga-landing-escritorio`).
+    - **CA8:** Javi reviso la recarga del landing bajado en la preview, 2026-12-28: «perfecto, la he revisado y genial».
+    - **CA3: SIN MEDIR.** Falta la URL de la preview: aqui no hay `gh` y el repo es privado.
 
 ## Cierre
 
