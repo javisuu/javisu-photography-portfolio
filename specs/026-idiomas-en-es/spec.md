@@ -152,4 +152,5 @@ Cada uno es un comando con su resultado esperado. `<es>` es la URL en espanol de
 Javi: «somos la gente es "We are the people" tanto en inglés como en español, giño a la cancion, "Duna en San Sebastián", "Dune" giño a la peli, "vaquero" cowbow en ambas»; y sobre la duna, «dune en san sebastian».
 
 - `We Are the People` y `Cowboy` se quedan en ingles tambien en ES; la duna pasa a `Dune en San Sebastián` en ES. EN no cambia.
-- Cambiado en `src/data/photos.ts` (los tres `title.es`) y en `textos.md`.
+- Despues, Javi: «SOl rojo, barco ->  "A donde vamos?"». `Red Sun, Boat` es `¿A dónde vamos?` en ES (con la apertura y la tilde del español); EN no cambia.
+- Cambiado en `src/data/photos.ts` (los cuatro `title.es`) y en `textos.md`.

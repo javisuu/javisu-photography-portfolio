@@ -444,7 +444,7 @@ export const photos: Photo[] = [
     src: "/photos/sol/03.jpg",
     width: 1875,
     height: 2500,
-    title: { en: "Red Sun, Boat", es: "Sol rojo, barco" },
+    title: { en: "Red Sun, Boat", es: "¿A dónde vamos?" },
     album: "sol",
     order: 3,
     capture: { focalLength: "105mm", aperture: "f/6.3", iso: "ISO 100" },
