@@ -88,7 +88,7 @@ Los nombres de los albumes (America, Norte, Sol, NY) no cambian (Javi, 2026-12-0
 | NY | Statue of Liberty | Statue of Liberty | Estatua de la Libertad |
 | Sol | Dune in San Sebastián | Dune in San Sebastián | Dune en San Sebastián (Javi, 2026-12-28: guiño a la peli) |
 | Sol | Tarde con amigos | Afternoon with Friends | Tarde con amigos |
-| Sol | Red Sun, Boat | Red Sun, Boat | ¿A dónde vamos? (Javi, 2026-12-28) |
+| Sol | Red Sun, Boat | Where Are We Going? (Javi, 2026-12-28: «si») | ¿A dónde vamos? (Javi, 2026-12-28) |
 | Sol | PreEclipse | Pre-Eclipse | Antes del eclipse |
 | Sol | Cristo Silhouette | Cristo Silhouette | Silueta del Cristo |
 | Sol | Luna de Sol | Luna de Sol (Javi: igual en los dos) | Luna de Sol |
