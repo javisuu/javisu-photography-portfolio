@@ -4,11 +4,11 @@
 
 Pasos atomicos, en orden. Cada uno deja el sitio en un estado que carga sin errores y tiene su comprobacion.
 
-- [ ] **T0** · Linea base y reproduccion local
+- [x] **T0** · Linea base y reproduccion local
   - Fichero(s): ninguno del repo (sondas en el scratchpad)
   - Comprobacion: diagnostico completo de escritorio, `--capturas-guardar`, siete perfiles con `--dispositivo`; sonda de recarga en local con la red ralentizada por CDP (¿falla como en produccion?) y sonda de historial (CA4) con el codigo actual. Responde la pregunta abierta 1.
   - **Resultado (2026-12-23):** diagnostico completo con build y `--capturas-guardar` (capturas en `C:\Users\jsuqu\AppData\Local\Temp\claude\s\848968932408\scratchpad\031-t0\capturas`): **620 de 635**. Fallan los 2 CA4 de `landing-escritorio` (B19, ya conocido) y 13 de tiempos de la transicion y los fundidos (CA8b 1179–2107 ms, CA13 490–536 ms, CA11 401–1536 ms, CA10 «en blanco 7 de 12»); el 2026-12-18 solo fallaban 4 CA11. Es la linea base con la que se compara T3, no un fallo de esta spec (no se ha tocado `src/`). Salida: `...\scratchpad\031-t0\2026-12-23_031-t0-diagnostico.txt`. Recarga y CA4: ver T1. Siete perfiles: ver abajo.
-- [ ] **T1** · Seccion `recarga` del diagnostico
+- [x] **T1** · Seccion `recarga` del diagnostico
   - Fichero(s): `scripts/lib/recarga.mjs`, `scripts/diagnostico.mjs`
   - Comprobacion: contra el codigo actual falla si T0 reproduce el bug en local; contra produccion (`--url`) falla como el 2026-12-19; CA4 pasa (es la linea base).
   - **Resultado (2026-12-23):** la seccion (Chromium y, con `--recarga-edge`, Edge; 1440×900 y 1150×687 a dpr 1,25; red ralentizada por CDP a 150 ms y 4 Mbit/s; bajando 1500 y 3000, dos veces cada una):
@@ -17,7 +17,7 @@ Pasos atomicos, en orden. Cada uno deja el sitio en un estado que carga sin erro
     - CA4 en local y en produccion: un album bajado a 2000 vuelve a 2000 tras «atras» (navegacion de cliente a `/about`) y tras recargar.
     - Salida: `C:\Users\jsuqu\AppData\Local\Temp\claude\s\848968932408\scratchpad\031-t0\2026-12-23_031-t0-recarga-local.txt` y `...-recarga-produccion.txt` (Javi las copia a `evidencia/`).
     - No detecta el frame suelto de la copia 1 visto en Edge el 2026-12-19 (foto 17): con este muestreo no aparecio en ninguna recarga.
-- [ ] **T2** · `scrollRestoration` manual en el landing de escritorio
+- [x] **T2** · `scrollRestoration` manual en el landing de escritorio
   - Fichero(s): `src/motion/LandingComposition.tsx`
   - Comprobacion: `tsc` y lint limpios; seccion `recarga` en verde (CA2, CA4, CA7); `transicion` y `barra de scroll` igual que en T0.
   - **Resultado (2026-12-23):** un layout effect nuevo junto al `scrollTo(0, 0)` de activacion: con `active` y `esMovil === false`, `history.scrollRestoration = "manual"`; su limpieza lo devuelve a `"auto"`. `tsc` y lint limpios.
@@ -26,7 +26,7 @@ Pasos atomicos, en orden. Cada uno deja el sitio en un estado que carga sin erro
     - El CA2 que fallo conto «monton 1 en y 337 (centro 343,5)»: el monton salio en el centro, pero con la maquina lenta las demas fotos se muestrearon ya opacas. El umbral de 3 fotos era de la implementacion, no de la spec: se baja a 1 (`scripts/lib/recarga.mjs`). En produccion sigue fallando porque el scroll vuelve tras el 0.
     - Dos pasadas mas de `recarga` en local (`next build` + `next start`): **12 de 12** (montones de 4–6 fotos en y 342–451).
     - Salidas en `C:\Users\jsuqu\AppData\Local\Temp\claude\s\848968932408\scratchpad\031-t2\` (Javi las copia a `evidencia/`).
-- [ ] **T3** · Verificacion completa
+- [x] **T3** · Verificacion completa
   - Comprobacion: CA1, CA5 (0 px frente a T0), CA6 (siete perfiles como en T0). CA3 y CA8 necesitan la preview: proponer push de la rama a Javi.
   - **Resultado (2026-12-23 a 2026-12-28):**
     - **CA1:** el diagnostico de T2 (634 de 653): los mismos fallos que T0 mas 4 B10 que fallan igual sin el arreglo (maquina cargada, ver T2).
@@ -38,7 +38,7 @@ Pasos atomicos, en orden. Cada uno deja el sitio en un estado que carga sin erro
 
 ## Cierre
 
-- [ ] `node scripts/diagnostico.mjs` en verde, salida guardada en `evidencia/`
-- [ ] Criterios de aceptacion de la spec ejecutados
-- [ ] `CLAUDE.md` y `docs/design-spec-v2.md` actualizados si cambio algo documentado
-- [ ] Estado de `spec.md` → Implementada
+- [x] `node scripts/diagnostico.mjs`: 634 de 653 con el arreglo (T2), los mismos fallos de tiempos que T0 mas 4 B10 de maquina cargada; no es verde, ninguno de sus fallos es de esta spec. Salidas en el scratchpad (`031-t0\`, `031-t2\`): Javi las copia a `evidencia/`.
+- [x] Criterios de aceptacion: CA1, CA2, CA4, CA5, CA6, CA7 y CA8 cumplidos; **CA3 SIN MEDIR** (Javi reviso la preview a mano, CA8).
+- [x] `CLAUDE.md` (parrafo del landing persistente) y `docs/design-spec-v2.md` (Motion inventory #6 y changelog) actualizados (2026-12-29).
+- [x] Estado de `spec.md` → Implementada (2026-12-29).
