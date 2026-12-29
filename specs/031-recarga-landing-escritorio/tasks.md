@@ -34,11 +34,11 @@ Pasos atomicos, en orden. Cada uno deja el sitio en un estado que carga sin erro
     - **CA6**, siete perfiles con el arreglo (T0 entre parentesis): iphone 304/304 (304/304), iphone-max 304/304 (304/304), ipad-mini 306/308 (307/308), ipad 306/308 (306/308), iphone-h 294/294, ipad-mini-h 306/306, ipad-h 306/306 (iguales). Lo que falla en iPad e iPad mini son tiempos de CA9 de `carrusel-movil` (despliegue 450–550 ms y fundido con movimiento reducido); el despliegue que anade el iPad mini ya fallaba en el iPad en T0, y el arreglo no actua en movil (`esMovil !== false`). Salidas en `...\scratchpad\031-t2\`.
     - Rama subida por Javi el 2026-12-23 (`origin/feat/031-recarga-landing-escritorio`).
     - **CA8:** Javi reviso la recarga del landing bajado en la preview, 2026-12-28: «perfecto, la he revisado y genial».
-    - **CA3: SIN MEDIR.** Falta la URL de la preview: aqui no hay `gh` y el repo es privado.
+    - **CA3 (2026-12-29), en produccion tras el merge a `main`** (`2ce07c2`; no se tuvo la URL de la preview): seccion `recarga` contra `https://javisu-photography-portfolio.vercel.app`, Chromium y Edge: **8 de 8**. CA2 16 de 16 recargas con el scroll quieto en 0 y el monton a ±40 px del centro (en T1, sin el arreglo, 0 de 16); CA7 8 de 8; CA4 2 de 2. Salida: `C:\Users\jsuqu\AppData\Local\Temp\claude\s\848968932408\scratchpad\031-cierre\2026-12-29_031-ca3-produccion.txt` (Javi la copia a `evidencia/`).
 
 ## Cierre
 
 - [x] `node scripts/diagnostico.mjs`: 634 de 653 con el arreglo (T2), los mismos fallos de tiempos que T0 mas 4 B10 de maquina cargada; no es verde, ninguno de sus fallos es de esta spec. Salidas en el scratchpad (`031-t0\`, `031-t2\`): Javi las copia a `evidencia/`.
-- [x] Criterios de aceptacion: CA1, CA2, CA4, CA5, CA6, CA7 y CA8 cumplidos; **CA3 SIN MEDIR** (Javi reviso la preview a mano, CA8).
+- [x] Criterios de aceptacion: todos cumplidos (CA3 en produccion tras el merge).
 - [x] `CLAUDE.md` (parrafo del landing persistente) y `docs/design-spec-v2.md` (Motion inventory #6 y changelog) actualizados (2026-12-29).
 - [x] Estado de `spec.md` → Implementada (2026-12-29).

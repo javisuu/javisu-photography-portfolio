@@ -1,6 +1,6 @@
 # Spec 031 · Recarga del landing de escritorio (B2)
 
-- **Estado:** Implementada (2026-12-29; CA8, Javi en la preview: «perfecto, la he revisado y genial»; CA3 SIN MEDIR, sin la URL de la preview). Aprobada (Javi, 2026-12-23: «si»)
+- **Estado:** Implementada (2026-12-29; CA8, Javi en la preview: «perfecto, la he revisado y genial»; CA3 medido en produccion tras el merge, 2026-12-29: 8 de 8). Aprobada (Javi, 2026-12-23: «si»)
 - **Fecha:** 2026-12-23
 - **Requiere decision de Javi:** Si (motivo: scroll infinito — la entrada y el scroll del landing. Javi dijo sí a abrir la spec el 2026-12-19: «si»)
 
