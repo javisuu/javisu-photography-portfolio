@@ -385,6 +385,22 @@ export default function LandingComposition({
     if (active) window.scrollTo(0, 0);
   }, [active]);
 
+  // Spec 031 (B2): on desktop, the browser must not restore the scroll of a
+  // reload of the landing. It restores it on its own, and in production (the
+  // photos coming over the network) it did so AFTER the scrollTo(0, 0) above:
+  // the pile then formed at the top or not at all (8 of 8 reloads, measured
+  // 2026-12-19). The mode is stored per history entry, so the landing's entry
+  // stays "manual"; leaving the landing puts it back to "auto" on whatever
+  // entry is current then, so every other page keeps the browser's
+  // restoration (the diagnostic's `recarga` section, CA4).
+  useIsomorphicLayoutEffect(() => {
+    if (!active || esMovil !== false || !("scrollRestoration" in history)) return;
+    history.scrollRestoration = "manual";
+    return () => {
+      history.scrollRestoration = "auto";
+    };
+  }, [active, esMovil]);
+
   const layout = useMemo(() => buildLayout(photos), [photos]);
   // Spec 025: the mobile landing's photos, order and composition (generated,
   // deterministic: the server HTML already carries it).
